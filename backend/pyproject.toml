@@ -1,5 +1,6 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["integration: needs a live MySQL database"]
 
 [tool.ruff]
 line-length = 100

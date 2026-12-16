@@ -17,7 +17,11 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-The M1 frontend is scaffolded. Frontend commands, run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
+M1 frontend and backend are scaffolded.
+
+### Frontend
+
+Run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
 
 - Install: `npm install`
 - Run: `npm run dev`
@@ -26,6 +30,17 @@ The M1 frontend is scaffolded. Frontend commands, run from `frontend/` (needs `f
 - Lint: `npm run lint`
 
 Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
+
+### Backend
+
+Run from `backend/` with the venv active (needs `backend/.env`; copy it from `.env.example`):
+
+- Install: `pip install -r requirements-dev.txt`
+- Run: `uvicorn app.main:app --reload`
+- Test: `pytest`
+- Lint: `ruff check .`
+
+Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. DB access is **sync** SQLAlchemy 2.0 with PyMySQL.
 
 ## Hard rules
 

@@ -28,14 +28,14 @@ The goal is to maintain a working application throughout development rather than
 Tasks:
 
 - [ ] Initialize the repository structure.
-- [ ] Set up the FastAPI backend.
+- [x] Set up the FastAPI backend.
 - [x] Set up the React, TypeScript, and Vite frontend.
 - [x] Configure Tailwind CSS.
 - [ ] Configure dependencies.
 - [ ] Set up environment variable handling.
 - [ ] Add `.gitignore` and `.env.example`.
 - [ ] Configure basic application startup.
-- [ ] Establish the initial MySQL connection configuration.
+- [x] Establish the initial MySQL connection configuration.
 - [ ] Add basic development instructions to the README.
 
 **Completion criteria:**

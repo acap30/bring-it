@@ -1,0 +1,352 @@
+# Bringit – Implementation Plan
+
+## 1. Development Approach
+
+The project will be implemented incrementally using the milestones below.
+
+Each milestone represents a major development phase. Work should be divided into smaller tasks and GitHub Issues when implementation begins.
+
+The goal is to maintain a working application throughout development rather than implementing the entire system at once.
+
+### General Rules
+
+- Work on one milestone at a time whenever practical.
+- Create feature branches from `dev`.
+- Merge completed and tested features into `dev` through pull requests.
+- Keep `main` stable.
+- Write tests for important business rules.
+- Update documentation when architecture or implementation decisions change.
+- Do not implement future features prematurely.
+- Review the existing project structure before introducing new files or abstractions.
+
+## 2. Milestones
+
+### M1 – Project Initialization
+
+**Goal:** Establish the initial frontend and backend project structure.
+
+Tasks:
+
+- [ ] Initialize the repository structure.
+- [ ] Set up the FastAPI backend.
+- [ ] Set up the React, TypeScript, and Vite frontend.
+- [ ] Configure Tailwind CSS.
+- [ ] Configure dependencies.
+- [ ] Set up environment variable handling.
+- [ ] Add `.gitignore` and `.env.example`.
+- [ ] Configure basic application startup.
+- [ ] Establish the initial MySQL connection configuration.
+- [ ] Add basic development instructions to the README.
+
+**Completion criteria:**
+
+- Frontend starts successfully.
+- Backend starts successfully.
+- Project structure is established.
+- Environment-specific configuration is handled correctly.
+- Sensitive files are excluded from version control.
+
+### M2 – Database & Authentication
+
+**Goal:** Establish persistent storage and authenticated users.
+
+Tasks:
+
+- [ ] Configure SQLAlchemy.
+- [ ] Configure database sessions and connection management.
+- [ ] Configure Alembic.
+- [ ] Create the initial database schema.
+- [ ] Implement user registration.
+- [ ] Implement password hashing.
+- [ ] Implement login and authentication.
+- [ ] Implement authentication dependencies.
+- [ ] Implement authorization foundations.
+- [ ] Add backend tests for authentication and user operations.
+
+**Completion criteria:**
+
+- Users can register and log in.
+- Passwords are stored securely.
+- Protected endpoints require authentication.
+- Database schema is managed through migrations.
+- Authentication tests pass.
+
+### M3 – Room Management
+
+**Goal:** Implement private multiplayer rooms and participant management.
+
+Tasks:
+
+- [ ] Implement room creation.
+- [ ] Generate unique room codes.
+- [ ] Implement room lookup by code.
+- [ ] Implement joining a room.
+- [ ] Implement leaving a room.
+- [ ] Implement room capacity validation.
+- [ ] Implement participant management.
+- [ ] Implement host assignment.
+- [ ] Implement room lifecycle status.
+- [ ] Handle participant disconnections.
+- [ ] Implement the basic lobby interface.
+- [ ] Add room-related backend tests.
+
+**Completion criteria:**
+
+- Authenticated users can create and join rooms.
+- Room membership is validated.
+- Room capacity is enforced.
+- Host and participant information is maintained.
+- Multiple independent rooms can operate simultaneously.
+
+### M4 – Room Settings & Document Locking
+
+**Goal:** Implement shared Room Settings with pessimistic locking.
+
+Tasks:
+
+- [ ] Define the Room Settings data model.
+- [ ] Implement settings retrieval and updates.
+- [ ] Implement lock ownership.
+- [ ] Implement the waiting queue.
+- [ ] Implement editor assignment.
+- [ ] Implement read-only access for other participants.
+- [ ] Implement lock release.
+- [ ] Implement automatic editor promotion.
+- [ ] Handle participant disconnects and stale locks.
+- [ ] Introduce the WebSocket infrastructure required for settings synchronization.
+- [ ] Broadcast settings updates and editor changes.
+- [ ] Implement the Room Settings frontend.
+- [ ] Add tests for locking, queue ordering, and concurrent access.
+
+**Completion criteria:**
+
+- Only one participant can edit settings at a time.
+- Other participants can view settings.
+- Changes are synchronized in real time.
+- The next eligible participant receives editing access after lock release.
+- Disconnects do not leave the document permanently locked.
+- The backend enforces all locking rules.
+
+### M5 – RabbitMQ & Event Persistence
+
+**Goal:** Introduce asynchronous backend event processing and persistent event storage.
+
+Tasks:
+
+- [ ] Configure RabbitMQ.
+- [ ] Implement event publishing.
+- [ ] Define event structures and identifiers.
+- [ ] Implement event consumers.
+- [ ] Implement event persistence in MySQL.
+- [ ] Define event processing and acknowledgment behavior.
+- [ ] Handle failed message processing.
+- [ ] Prevent duplicate event processing where necessary.
+- [ ] Add tests for event publishing and consumption.
+- [ ] Document the event flow.
+
+**Completion criteria:**
+
+- Backend components can exchange asynchronous events.
+- Relevant events are persisted.
+- Consumers handle failures appropriately.
+- Duplicate deliveries do not cause duplicate persistence or unintended side effects.
+- The event processing flow is documented.
+
+### M6 – Game Logic & WebSockets
+
+**Goal:** Implement the multiplayer game lifecycle and real-time game synchronization.
+
+Tasks:
+
+- [ ] Implement game and round domain models.
+- [ ] Implement game lifecycle states.
+- [ ] Apply the State pattern.
+- [ ] Implement game initialization.
+- [ ] Implement target object selection.
+- [ ] Implement round initialization and deadlines.
+- [ ] Implement round expiration.
+- [ ] Implement player detection submissions.
+- [ ] Implement backend submission validation.
+- [ ] Implement atomic winner determination.
+- [ ] Implement scoring.
+- [ ] Implement game completion conditions.
+- [ ] Implement WebSocket room communication.
+- [ ] Define and implement real-time event contracts.
+- [ ] Implement game activity updates.
+- [ ] Implement real-time text chat.
+- [ ] Implement frontend game state synchronization.
+- [ ] Add tests for state transitions, concurrent submissions, scoring, and WebSocket behavior.
+
+**Completion criteria:**
+
+- A host can start a game.
+- The backend controls game and round states.
+- All participants receive synchronized game updates.
+- Only one player can win a round.
+- Scores are consistent across clients.
+- Text chat works in real time.
+- Important game events are visible in the activity area.
+
+**Design pattern:** State pattern for game lifecycle behavior. Command pattern should be introduced for selected operations where it provides a clear architectural benefit.
+
+### M7 – WebRTC Video Communication
+
+**Goal:** Enable real-time video communication between room participants.
+
+Tasks:
+
+- [ ] Implement local camera access.
+- [ ] Display the local video stream.
+- [ ] Implement WebRTC peer connection management.
+- [ ] Implement WebSocket-based signaling.
+- [ ] Exchange SDP offers and answers.
+- [ ] Exchange ICE candidates.
+- [ ] Configure STUN/TURN support.
+- [ ] Display remote video streams.
+- [ ] Handle participants joining and leaving.
+- [ ] Handle connection failures.
+- [ ] Release media tracks and peer connections when leaving.
+- [ ] Integrate video with the main room interface.
+
+**Completion criteria:**
+
+- Participants can see their own camera stream.
+- Participants can see other room members.
+- New participants can establish video connections.
+- Disconnections and resource cleanup are handled correctly.
+- Audio communication is not implemented.
+
+### M8 – AI Object Detection
+
+**Goal:** Integrate browser-based object detection into the game.
+
+Tasks:
+
+- [ ] Integrate TensorFlow.js.
+- [ ] Load the COCO-SSD model.
+- [ ] Implement camera frame processing.
+- [ ] Display detected objects.
+- [ ] Define detection label matching rules.
+- [ ] Implement confidence thresholds.
+- [ ] Implement the Strategy pattern for detection validation.
+- [ ] Submit candidate detections to the backend.
+- [ ] Integrate detection results with round validation.
+- [ ] Handle unsupported or unrecognized objects.
+- [ ] Optimize detection frequency and UI performance.
+- [ ] Add tests for detection validation logic.
+
+**Completion criteria:**
+
+- The browser can detect supported objects.
+- Detection results are compared with the current target.
+- Valid candidate submissions reach the backend.
+- The backend determines whether a submission is accepted.
+- Successful detections update the game and score in real time.
+
+### M9 – UI, Integration & Finalization
+
+**Goal:** Complete the application, verify integration, and prepare the project for demonstration and deployment.
+
+Tasks:
+
+- [ ] Refine the main application interface.
+- [ ] Complete the room lobby.
+- [ ] Complete the participant video grid.
+- [ ] Refine the target object and countdown display.
+- [ ] Complete collapsible chat and activity panels.
+- [ ] Refine Room Settings and permission indicators.
+- [ ] Complete role-specific UI behavior.
+- [ ] Verify frontend and backend integration.
+- [ ] Perform end-to-end testing.
+- [ ] Test multiple simultaneous rooms.
+- [ ] Test disconnect and reconnect scenarios.
+- [ ] Test important concurrency scenarios.
+- [ ] Fix identified bugs.
+- [ ] Review security and authorization.
+- [ ] Review performance.
+- [ ] Complete README and technical documentation.
+- [ ] Prepare deployment configuration.
+- [ ] Prepare the final project demonstration.
+
+**Completion criteria:**
+
+- The complete game flow works.
+- All major application components are integrated.
+- Important functional and concurrency scenarios are tested.
+- Documentation is sufficient to understand and run the project.
+- The application is ready for demonstration.
+
+## 3. Design Pattern Placement
+
+The selected design patterns should be implemented as part of the relevant development phases.
+
+| Pattern  | Planned milestone | Purpose                                                 |
+| -------- | ----------------- | ------------------------------------------------------- |
+| State    | M6                | Manage game lifecycle and valid transitions             |
+| Command  | M3, M4, M6        | Encapsulate selected user operations                    |
+| Strategy | M8                | Support interchangeable detection validation strategies |
+
+These patterns should solve actual design problems. Avoid implementing them artificially just to increase the number of patterns.
+
+## 4. Branching Strategy
+
+The repository uses the following branch structure:
+
+- `main` – stable project version.
+- `dev` – integration branch.
+- `feature/*` – individual features.
+
+Examples:
+
+```text
+feature/backend-setup
+feature/frontend-setup
+feature/authentication
+feature/room-management
+feature/room-locking
+feature/event-persistence
+feature/game-logic
+feature/websocket-communication
+feature/video-communication
+feature/object-detection
+```
+
+Development rules:
+
+1. Create feature branches from `dev` whenever possible.
+2. Implement one logically cohesive feature per branch.
+3. Open pull requests targeting `dev`.
+4. Test and review changes before merging.
+5. Keep feature branches up to date with `dev`.
+6. Merge stable integration work from `dev` into `main`.
+
+If a feature depends on another feature that has not yet been merged, coordinate the dependency rather than creating conflicting or duplicated implementations.
+
+## 5. Progress Tracking
+
+Use GitHub Milestones to track the major development phases and GitHub Issues to track individual implementation tasks.
+
+Update this document as work progresses.
+
+For each milestone:
+
+- Mark completed tasks.
+- Record important implementation decisions.
+- Document deviations from the original plan.
+- Update completion criteria if requirements change.
+
+A milestone should only be considered complete when its functionality has been implemented and the relevant tests pass.
+
+## 6. Current Status
+
+All milestones are initially pending.
+
+- [ ] M1 – Project Initialization
+- [ ] M2 – Database & Authentication
+- [ ] M3 – Room Management
+- [ ] M4 – Room Settings & Document Locking
+- [ ] M5 – RabbitMQ & Event Persistence
+- [ ] M6 – Game Logic & WebSockets
+- [ ] M7 – WebRTC Video Communication
+- [ ] M8 – AI Object Detection
+- [ ] M9 – UI, Integration & Finalization

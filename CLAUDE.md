@@ -17,7 +17,14 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-Pre-M1: nothing is scaffolded yet. Once M1 lands, add the run, test, lint and migration commands here.
+M1 backend is scaffolded; the frontend isn't yet. Backend commands, run from `backend/` with the venv active:
+
+- Install: `pip install -r requirements-dev.txt`
+- Run: `uvicorn app.main:app --reload` (needs `backend/.env`; copy it from `.env.example`)
+- Test: `pytest`
+- Lint: `ruff check .`
+
+Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. DB access is **sync** SQLAlchemy 2.0 with PyMySQL.
 
 ## Hard rules
 

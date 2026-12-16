@@ -10,3 +10,9 @@ CLAUDE.local.md
 #venv
 venv/
 env/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

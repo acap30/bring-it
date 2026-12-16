@@ -1,0 +1,43 @@
+# Bringit
+
+Real-time multiplayer web game: players in private rooms get a target object each round and race to show it to their webcam. Object detection runs in the browser, and the first valid detection wins the round. Rooms have live video, text chat, an activity feed and a shared Room Settings document with pessimistic locking.
+
+These docs are the source of truth. Read the relevant one before starting a milestone or feature:
+
+- [docs/requirements.md](docs/requirements.md): what the app must do
+- [docs/architecture.md](docs/architecture.md): stack, layers, data model, real-time design
+- [docs/implementation-plan.md](docs/implementation-plan.md): milestones M1–M9, branching, progress
+
+## Stack
+
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Vitest
+- **Backend:** Python, FastAPI, SQLAlchemy, Alembic, MySQL, RabbitMQ, Pytest
+- **Real-time:** WebSockets (client sync and WebRTC signaling), WebRTC P2P mesh (video only, no audio)
+- **Detection:** TensorFlow.js with COCO-SSD, in the browser
+
+## Status and commands
+
+Pre-M1: nothing is scaffolded yet. Once M1 lands, add the run, test, lint and migration commands here.
+
+## Hard rules
+
+- **The backend is authoritative** for permissions, room membership, game and round state, timers, target selection, scoring and winners. Frontend checks are only for UX and never count as authorization.
+- **Layering:** the domain layer must not import FastAPI, SQLAlchemy, RabbitMQ or WebSocket code. Keep API routes thin and put use cases in the application services.
+- **Room Settings lock:** enforced on the backend, a single owner at a time, a FIFO waiting queue and atomic transfer. Handle disconnects, duplicate open/close requests and stale locks. The lock is independent of the host role.
+- **One winner per round**, even when valid submissions arrive at almost the same moment. Use transactional or atomic checks.
+- **WebSockets are for clients; RabbitMQ is backend-internal.** Don't use one in place of the other. RabbitMQ consumers must be idempotent (use event IDs).
+- **Never send camera frames to the backend.** Submit only detection results (label, confidence), and the backend re-validates them.
+- **Schema changes go through Alembic migrations only.**
+- **Design patterns:** State (game lifecycle), Command (selected operations), Strategy (detection validation). Use them where they solve a real problem, not for decoration.
+- **Keep it lean:** no empty directories, no speculative abstractions, and no new dependencies or infrastructure (Redis, microservices, SFU) without a concrete need. Don't build future milestones early.
+- **Never commit `.env` or secrets.** Put example values in `.env.example`.
+
+## Git workflow
+
+- `main` is stable, `dev` is the integration branch, and `feature/*` branches are created from `dev`.
+- Pull requests target `dev`. Merge `dev` into `main` once it's stable.
+- As work progresses, update the checkboxes and decisions in `docs/implementation-plan.md`.
+
+## Personal notes
+
+Put machine-specific or personal instructions in `CLAUDE.local.md`, which is gitignored and not shared.

@@ -17,7 +17,15 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-Pre-M1: nothing is scaffolded yet. Once M1 lands, add the run, test, lint and migration commands here.
+The M1 frontend is scaffolded. Frontend commands, run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
+
+- Install: `npm install`
+- Run: `npm run dev`
+- Test: `npm test` (Vitest; write tests only for crucial behavior, none for placeholder UI)
+- Build: `npm run build`
+- Lint: `npm run lint`
+
+Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
 
 ## Hard rules
 

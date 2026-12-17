@@ -26,5 +26,5 @@ def ensure_schema_up_to_date() -> None:
     if current != expected:
         raise RuntimeError(
             f"Database is at revision {current}, code expects {expected}; "
-            "run `alembic upgrade head`."
+            "run `alembic upgrade head` (or set SKIP_SCHEMA_CHECK=true)."
         )

@@ -14,7 +14,8 @@ from app.infrastructure.database.migrations import ensure_schema_up_to_date
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Tests manage their own database (see tests/conftest.py).
-    if get_settings().environment != "test":
+    settings = get_settings()
+    if settings.environment != "test" and not settings.skip_schema_check:
         ensure_schema_up_to_date()
     yield
     dispose_engine()

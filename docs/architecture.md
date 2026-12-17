@@ -285,6 +285,19 @@ Potential fields:
 - `password_hash`
 - `created_at`
 
+### RefreshToken
+
+Stores issued refresh tokens, one row per rotation step.
+
+Fields:
+
+- `id`
+- `user_id`
+- `token_hash` (SHA-256 of the raw token, which is never stored)
+- `expires_at`
+- `revoked_at`
+- `created_at`
+
 ### Room
 
 Stores room configuration and lifecycle information.
@@ -615,6 +628,21 @@ The backend must:
 - Prevent unauthorized access to room data.
 - Validate game submissions.
 - Protect configuration and secrets through environment variables.
+
+### 11.1 Token Flow
+
+- `POST /auth/login` returns a short-lived JWT access token (15 min) and an opaque refresh token (24 h from login).
+- Clients send `Authorization: Bearer <access_token>`. The `get_current_user` dependency (`CurrentUser`) checks the token and loads the user, so protected routes declare it as a parameter. WebSocket connections will authenticate with the same access token.
+- `POST /auth/refresh` rotates the refresh token: the old one is revoked and the new one keeps the original expiry. If a rotated-out token is presented again, all of that user's refresh tokens are revoked.
+- `POST /auth/logout` revokes the refresh token. The access token stays valid until it expires.
+- Application services raise domain errors, and the API maps them to HTTP status codes: 401 authentication, 403 permission, 404 not found, 409 conflict, 422 validation.
+
+### 11.2 Auth API Notes for Clients
+
+- Full schema: `/docs` or `/openapi.json`. Login takes JSON; `expires_in` is in seconds.
+- Errors are `{"detail": ...}`: a string for domain errors, a list for FastAPI request validation (422).
+- Store the new refresh token after every refresh, and allow one refresh request at a time. A 401 from `/auth/refresh` means log in again.
+- Logout sends the refresh token in the body.
 
 Never commit `.env` files, credentials, tokens, or other secrets.
 

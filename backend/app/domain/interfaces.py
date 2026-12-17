@@ -1,0 +1,55 @@
+"""Ports the application layer depends on; infrastructure provides the implementations."""
+
+from datetime import datetime
+from typing import Protocol
+
+from app.domain.users import NewUser, RefreshToken, User
+
+
+class UserRepository(Protocol):
+    def add(self, user: NewUser) -> User:
+        """Persist a user. Raises ConflictError if username or email is taken."""
+        ...
+
+    def get_by_id(self, user_id: int) -> User | None: ...
+
+    def get_by_username(self, username: str) -> User | None:
+        """Case-insensitive lookup."""
+        ...
+
+    def get_by_email(self, email: str) -> User | None: ...
+
+
+class RefreshTokenRepository(Protocol):
+    def add(self, token: RefreshToken) -> None: ...
+
+    def get_by_hash_for_update(self, token_hash: str) -> RefreshToken | None:
+        """Fetch and lock the row until commit, so concurrent rotations serialize."""
+        ...
+
+    def revoke(self, token_id: int, at: datetime) -> None: ...
+
+    def revoke_all_for_user(self, user_id: int, at: datetime) -> None: ...
+
+
+class UnitOfWork(Protocol):
+    """One transaction. Nothing is persisted until commit()."""
+
+    users: UserRepository
+    refresh_tokens: RefreshTokenRepository
+
+    def commit(self) -> None: ...
+
+
+class PasswordHasher(Protocol):
+    def hash(self, password: str) -> str: ...
+
+    def verify(self, password_hash: str, password: str) -> bool: ...
+
+
+class AccessTokenCodec(Protocol):
+    def issue(self, user_id: int) -> str: ...
+
+    def decode(self, token: str) -> int:
+        """Return the user id. Raises AuthenticationError if invalid or expired."""
+        ...

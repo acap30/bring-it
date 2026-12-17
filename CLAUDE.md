@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 frontend and backend are scaffolded.
+M1 frontend and backend are scaffolded. The M2 backend (users, JWT auth with refresh-token rotation) is implemented.
 
 ### Frontend
 
@@ -39,8 +39,14 @@ Run from `backend/` with the venv active (needs `backend/.env`; copy it from `.e
 - Run: `uvicorn app.main:app --reload`
 - Test: `pytest`
 - Lint: `ruff check .`
+- Migrate: `alembic upgrade head`
+- New migration: `alembic revision --autogenerate -m "<message>"` (review the generated file before committing)
 
-Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. DB access is **sync** SQLAlchemy 2.0 with PyMySQL.
+Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. `JWT_SECRET_KEY` is required (see `.env.example`). DB access is **sync** SQLAlchemy 2.0 with PyMySQL.
+
+Use cases live in `app/application/`, rules and ports (Protocols, domain errors) in `app/domain/`, SQLAlchemy models, repositories and the unit of work in `app/infrastructure/database/`. Protected routes take a `CurrentUser` parameter (`app/api/dependencies.py`). Tests swap the database for `tests/fakes.FakeUnitOfWork` via `app.dependency_overrides[get_uow]`.
+
+Models inherit `Base` from `app/infrastructure/database/base.py`, which carries the constraint naming convention. `alembic/env.py` takes the DB URL from settings (none goes in `alembic.ini`), and a model module has to be imported there before autogenerate can see its tables.
 
 ## Hard rules
 

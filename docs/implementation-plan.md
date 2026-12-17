@@ -52,16 +52,16 @@ Tasks:
 
 Tasks:
 
-- [ ] Configure SQLAlchemy.
-- [ ] Configure database sessions and connection management.
-- [ ] Configure Alembic.
-- [ ] Create the initial database schema.
-- [ ] Implement user registration.
-- [ ] Implement password hashing.
-- [ ] Implement login and authentication.
-- [ ] Implement authentication dependencies.
-- [ ] Implement authorization foundations.
-- [ ] Add backend tests for authentication and user operations.
+- [x] Configure SQLAlchemy.
+- [x] Configure database sessions and connection management.
+- [x] Configure Alembic.
+- [x] Create the initial database schema.
+- [x] Implement user registration.
+- [x] Implement password hashing.
+- [x] Implement login and authentication.
+- [x] Implement authentication dependencies.
+- [x] Implement authorization foundations.
+- [x] Add backend tests for authentication and user operations.
 
 **Completion criteria:**
 
@@ -70,6 +70,18 @@ Tasks:
 - Protected endpoints require authentication.
 - Database schema is managed through migrations.
 - Authentication tests pass.
+
+**Decisions:**
+
+- **Login** uses username + password. Registration also requires a unique email, which is stored lowercased.
+- **Username:** 3–32 characters from `[A-Za-z0-9_-]`. Uniqueness ignores case through the `utf8mb4_0900_ai_ci` collation, which is set explicitly on the tables. The name is displayed as typed.
+- **Password:** 8–128 characters, with at least one character that is not a letter (a digit or a special character). Hashed with Argon2 (`argon2-cffi`).
+- **Access token:** JWT (HS256, `JWT_SECRET_KEY`), valid for 15 minutes and sent as `Authorization: Bearer`. It can't be revoked before it expires. We kept 15 minutes, a common default for SPAs, because shorter lifetimes add refresh traffic without much security gain. If instant revocation is needed later (log out everywhere, password change), add a `tokens_valid_after` column on `users` and compare it with the token's `iat`; a shorter lifetime isn't the answer.
+- **Refresh token:** an opaque random value. Only its SHA-256 hash is stored, in `refresh_tokens`. It is valid for 24 hours from login, and each `/auth/refresh` rotates it while the new token keeps the original expiry. Presenting a token that was already rotated out revokes all of that user's refresh tokens (replay detection). Logout revokes the token. Because of this, the frontend must allow only one refresh request at a time.
+- **Unit of work:** application services commit explicitly through a `UnitOfWork` port. Token rotation needs an atomic revoke + insert, and an explicit commit doesn't depend on when FastAPI runs a yield dependency's teardown. Rows read for rotation are locked with `SELECT … FOR UPDATE`.
+- **Authorization foundation:** `CurrentUser` dependency, plus domain errors mapped to HTTP (`AuthenticationError` → 401, `PermissionDeniedError` → 403, …). Room membership and host checks build on this in M3.
+- **Datetimes** are stored as naive UTC in whole seconds and set in Python, not with MySQL `NOW()`.
+- **Not done yet:** expired refresh-token rows aren't cleaned up, and login has no rate limiting.
 
 ### M3 – Room Management
 

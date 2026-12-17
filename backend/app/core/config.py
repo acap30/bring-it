@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import computed_field
+from pydantic import SecretStr, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     db_user: str
     db_password: str
     db_name: str
+
+    jwt_secret_key: SecretStr
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_hours: int = 24
 
     @computed_field
     @property

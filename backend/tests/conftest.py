@@ -4,6 +4,9 @@ from pathlib import Path
 
 # Integration tests run only when real DB credentials are exported in the shell.
 REAL_DB_CONFIGURED = all(k in os.environ for k in ("DB_USER", "DB_PASSWORD"))
+# Locally they are skipped without credentials; in CI that would pass silently, so fail instead.
+if os.environ.get("CI") and not REAL_DB_CONFIGURED:
+    raise RuntimeError("CI must run integration tests: export DB_USER and DB_PASSWORD")
 
 # Tests only ever touch the test database, whatever DB_NAME is exported or in .env.
 TEST_DB_NAME = os.environ.get("TEST_DB_NAME", "bringit_test")

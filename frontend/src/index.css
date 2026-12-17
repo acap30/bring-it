@@ -1,1 +1,23 @@
 @import "tailwindcss";
+
+/*
+  App color theme. Change colors here only; components use these tokens
+  (e.g. bg-background, text-muted, bg-primary) instead of raw palette colors.
+*/
+@theme {
+  --color-background: var(--color-slate-950);
+  --color-surface: var(--color-slate-900);
+  --color-surface-hover: var(--color-slate-800);
+  --color-border: var(--color-slate-700);
+
+  --color-foreground: var(--color-slate-100);
+  --color-muted: var(--color-slate-400);
+
+  --color-primary: var(--color-indigo-600);
+  --color-primary-hover: var(--color-indigo-500);
+  --color-accent: var(--color-indigo-400);
+
+  --color-danger: var(--color-red-400);
+  --color-warning: var(--color-amber-500);
+  --color-success: var(--color-emerald-500);
+}

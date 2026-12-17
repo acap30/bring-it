@@ -50,7 +50,7 @@ Tasks:
 
 **Goal:** Establish persistent storage and authenticated users.
 
-Tasks:
+Backend tasks:
 
 - [ ] Configure SQLAlchemy.
 - [ ] Configure database sessions and connection management.
@@ -63,9 +63,18 @@ Tasks:
 - [ ] Implement authorization foundations.
 - [ ] Add backend tests for authentication and user operations.
 
+Frontend tasks:
+
+- [x] Add client-side routing (home, login, register).
+- [x] Build the login and registration pages.
+- [x] Add form validation and a password strength indicator.
+- [ ] Connect the forms to the backend auth API.
+- [ ] Manage the authenticated user state and protect routes.
+
 **Completion criteria:**
 
 - Users can register and log in.
+- Users can register and log in through the frontend.
 - Passwords are stored securely.
 - Protected endpoints require authentication.
 - Database schema is managed through migrations.

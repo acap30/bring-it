@@ -27,16 +27,16 @@ The goal is to maintain a working application throughout development rather than
 
 Tasks:
 
-- [ ] Initialize the repository structure.
+- [x] Initialize the repository structure.
 - [x] Set up the FastAPI backend.
 - [x] Set up the React, TypeScript, and Vite frontend.
 - [x] Configure Tailwind CSS.
-- [ ] Configure dependencies.
-- [ ] Set up environment variable handling.
-- [ ] Add `.gitignore` and `.env.example`.
-- [ ] Configure basic application startup.
+- [x] Configure dependencies.
+- [x] Set up environment variable handling.
+- [x] Add `.gitignore` and `.env.example`.
+- [x] Configure basic application startup.
 - [x] Establish the initial MySQL connection configuration.
-- [ ] Add basic development instructions to the README.
+- [x] Add basic development instructions to the README.
 
 **Completion criteria:**
 
@@ -339,9 +339,7 @@ A milestone should only be considered complete when its functionality has been i
 
 ## 6. Current Status
 
-All milestones are initially pending.
-
-- [ ] M1 – Project Initialization
+- [x] M1 – Project Initialization
 - [ ] M2 – Database & Authentication
 - [ ] M3 – Room Management
 - [ ] M4 – Room Settings & Document Locking

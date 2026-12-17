@@ -29,8 +29,8 @@ Tasks:
 
 - [ ] Initialize the repository structure.
 - [x] Set up the FastAPI backend.
-- [ ] Set up the React, TypeScript, and Vite frontend.
-- [ ] Configure Tailwind CSS.
+- [x] Set up the React, TypeScript, and Vite frontend.
+- [x] Configure Tailwind CSS.
 - [ ] Configure dependencies.
 - [ ] Set up environment variable handling.
 - [ ] Add `.gitignore` and `.env.example`.

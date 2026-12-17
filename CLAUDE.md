@@ -17,10 +17,26 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 backend is scaffolded; the frontend isn't yet. Backend commands, run from `backend/` with the venv active:
+M1 frontend and backend are scaffolded.
+
+### Frontend
+
+Run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
+
+- Install: `npm install`
+- Run: `npm run dev`
+- Test: `npm test` (Vitest; write tests only for crucial behavior, none for placeholder UI)
+- Build: `npm run build`
+- Lint: `npm run lint`
+
+Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
+
+### Backend
+
+Run from `backend/` with the venv active (needs `backend/.env`; copy it from `.env.example`):
 
 - Install: `pip install -r requirements-dev.txt`
-- Run: `uvicorn app.main:app --reload` (needs `backend/.env`; copy it from `.env.example`)
+- Run: `uvicorn app.main:app --reload`
 - Test: `pytest`
 - Lint: `ruff check .`
 

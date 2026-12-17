@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     app_name: str = "Bringit API"
     environment: Literal["development", "test", "production"] = "development"
     debug: bool = False
+    # Start even if the DB revision differs from the code (e.g. an older branch).
+    skip_schema_check: bool = False
     cors_origins: list[str] = ["http://localhost:5173"]
 
     db_host: str = "localhost"

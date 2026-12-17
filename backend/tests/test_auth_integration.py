@@ -1,4 +1,4 @@
-"""Runs against the live database from the exported DB_* variables (migrated to head)."""
+"""Runs against the test database (TEST_DB_NAME), which is migrated to head first."""
 
 import uuid
 from collections.abc import Iterator
@@ -15,7 +15,7 @@ from app.infrastructure.database.models import UserModel
 from app.infrastructure.database.repositories import SqlAlchemyUserRepository
 from app.infrastructure.database.session import get_session_factory
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("migrated_db")]
 
 
 @pytest.fixture

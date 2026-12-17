@@ -16,20 +16,24 @@ export type FieldErrors<T> = Partial<Record<keyof T, string>>
 
 export type PasswordStrength = 'low' | 'medium' | 'high'
 
-const USERNAME_PATTERN = /^[A-Za-z0-9_]+$/
+// Mirrors backend/app/domain/users.py.
+const USERNAME_PATTERN = /^[A-Za-z0-9_-]+$/
+const PASSWORD_MAX_LENGTH = 128
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const LETTER = /[A-Za-z]/
 const NUMBER = /[0-9]/
 const SPECIAL = /[^A-Za-z0-9\s]/
+// Python's str.isalpha() counts any Unicode letter, so "not a letter" is \P{L}.
+const NON_LETTER = /\P{L}/u
 
 export function validateUsername(value: string): string | undefined {
   const username = value.trim()
   if (!username) return 'Username is required.'
-  if (username.length < 3 || username.length > 20) {
-    return 'Username must be 3–20 characters.'
+  if (username.length < 3 || username.length > 32) {
+    return 'Username must be 3–32 characters.'
   }
   if (!USERNAME_PATTERN.test(username)) {
-    return 'Use only letters, numbers and underscores.'
+    return 'Use only letters, numbers, underscores and hyphens.'
   }
 }
 
@@ -44,7 +48,10 @@ export function validateEmail(value: string): string | undefined {
 export function validatePassword(value: string): string | undefined {
   if (!value) return 'Password is required.'
   if (value.length < 8) return 'Password must be at least 8 characters.'
-  if (!NUMBER.test(value) && !SPECIAL.test(value)) {
+  if (value.length > PASSWORD_MAX_LENGTH) {
+    return `Password must be at most ${PASSWORD_MAX_LENGTH} characters.`
+  }
+  if (!NON_LETTER.test(value)) {
     return 'Password must contain a number or a special character.'
   }
 }

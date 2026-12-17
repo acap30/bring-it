@@ -1,6 +1,8 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import TextField from '../../components/common/TextField'
+import { ApiError } from '../../lib/api'
+import { useAuth } from './authContext'
 import PasswordStrengthBar from './PasswordStrengthBar'
 import { validateRegister, type RegisterValues } from './validation'
 
@@ -14,9 +16,12 @@ const INITIAL_VALUES: RegisterValues = {
 }
 
 function RegisterPage() {
+  const { register } = useAuth()
   const [values, setValues] = useState(INITIAL_VALUES)
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
 
   const errors = validateRegister(values)
   const visibleError = (field: Field) =>
@@ -30,11 +35,24 @@ function RegisterPage() {
     error: visibleError(field),
   })
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitted(true)
-    if (Object.keys(errors).length > 0) return
-    // The registration request is added once the backend auth API exists.
+    if (pending || Object.keys(errors).length > 0) return
+
+    setPending(true)
+    setServerError(null)
+    try {
+      // Registering also logs in; GuestOnly then redirects to the home page.
+      await register({
+        username: values.username,
+        email: values.email,
+        password: values.password,
+      })
+    } catch (error) {
+      setServerError(error instanceof ApiError ? error.message : 'Something went wrong.')
+      setPending(false)
+    }
   }
 
   return (
@@ -63,11 +81,18 @@ function RegisterPage() {
           {...fieldProps('confirmPassword')}
         />
 
+        {serverError && (
+          <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+            {serverError}
+          </p>
+        )}
+
         <button
           type="submit"
-          className="rounded-md bg-primary px-4 py-2 font-medium hover:bg-primary-hover"
+          disabled={pending}
+          className="rounded-md bg-primary px-4 py-2 font-medium hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Register
+          {pending ? 'Creating account…' : 'Register'}
         </button>
 
         <p className="text-center text-sm text-muted">

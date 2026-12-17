@@ -68,8 +68,8 @@ Frontend tasks:
 - [x] Add client-side routing (home, login, register).
 - [x] Build the login and registration pages.
 - [x] Add form validation and a password strength indicator.
-- [ ] Connect the forms to the backend auth API.
-- [ ] Manage the authenticated user state and protect routes.
+- [x] Connect the forms to the backend auth API.
+- [x] Manage the authenticated user state and protect routes.
 
 **Completion criteria:**
 
@@ -91,6 +91,9 @@ Frontend tasks:
 - **Authorization foundation:** `CurrentUser` dependency, plus domain errors mapped to HTTP (`AuthenticationError` → 401, `PermissionDeniedError` → 403, …). Room membership and host checks build on this in M3.
 - **Datetimes** are stored as naive UTC in whole seconds and set in Python, not with MySQL `NOW()`.
 - **Not done yet:** expired refresh-token rows aren't cleaned up, and login has no rate limiting.
+- **Frontend session:** the access token is kept in memory only, and the refresh token in `localStorage` so a reload keeps the user logged in. All auth requests go through `frontend/src/lib/api.ts`, which refreshes on a 401 and retries once. Only one refresh runs at a time: requests in a tab share the in-flight refresh, and a Web Lock serializes refreshes across tabs (the stored token is re-read inside the lock). This prevents the backend's replay detection from logging the user out.
+- **Frontend validation** mirrors the backend rules (`backend/app/domain/users.py`) for UX only. The password strength bar (low / medium / high) is a hint and isn't enforced.
+- **Routes:** `/` requires login (placeholder for the M3 lobby), and `/login` and `/register` are guest-only. The guards are UX only; the backend enforces authentication.
 
 ### M3 – Room Management
 
@@ -361,7 +364,7 @@ A milestone should only be considered complete when its functionality has been i
 ## 6. Current Status
 
 - [x] M1 – Project Initialization
-- [ ] M2 – Database & Authentication
+- [x] M2 – Database & Authentication
 - [ ] M3 – Room Management
 - [ ] M4 – Room Settings & Document Locking
 - [ ] M5 – RabbitMQ & Event Persistence

@@ -346,6 +346,16 @@ Development rules:
 
 If a feature depends on another feature that has not yet been merged, coordinate the dependency rather than creating conflicting or duplicated implementations.
 
+### Continuous Integration
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests into `dev` and `main` and on pushes to them. Feature branches get CI by opening a pull request; a draft is enough for early feedback.
+
+- **Backend:** `ruff check`, `alembic upgrade head`, `alembic check` (models must match migrations), and `pytest` against a MySQL 8.0 service container, so integration tests run too. With `CI` set, `tests/conftest.py` fails the run if DB credentials are missing instead of skipping integration tests.
+- **Frontend:** `npm run lint`, `npm test -- --run`, and `npm run build` (includes the type check), on Node 22.
+- **No secrets:** the DB credentials and JWT key in the workflow are throwaway CI-only values. The token is read-only, and workflows from fork pull requests need approval before they run.
+- When a milestone adds infrastructure the tests need (e.g. RabbitMQ in M5), add it to the workflow as a service.
+- [x] Require the `backend` and `frontend` checks through branch protection on `dev` and `main`.
+
 ## 5. Progress Tracking
 
 Use GitHub Milestones to track the major development phases and GitHub Issues to track individual implementation tasks.

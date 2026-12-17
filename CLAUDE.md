@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 frontend and backend are scaffolded. The M2 backend (users, JWT auth with refresh-token rotation) is implemented.
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state, protected routes).
 
 ### Frontend
 
@@ -29,7 +29,9 @@ Run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
 - Build: `npm run build`
 - Lint: `npm run lint`
 
-Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
+Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Theme colors are defined once in `src/index.css` (`@theme`); use the tokens (`bg-primary`, `text-muted`, …) instead of raw palette colors. Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
+
+Backend calls go through `src/lib/api.ts` (`apiRequest`, with `auth: true` for protected endpoints); never call `fetch` directly or start a token refresh elsewhere. Auth state comes from `useAuth()` (`src/features/auth/authContext.ts`), and protected pages go under `RequireAuth` in `src/App.tsx`. Vitest runs in jsdom.
 
 ### Backend
 

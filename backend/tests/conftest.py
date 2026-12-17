@@ -9,6 +9,7 @@ REAL_DB_CONFIGURED = all(k in os.environ for k in ("DB_USER", "DB_PASSWORD", "DB
 os.environ.setdefault("DB_USER", "test")
 os.environ.setdefault("DB_PASSWORD", "test")
 os.environ.setdefault("DB_NAME", "bringit_test")
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-that-is-long-enough-for-hs256")
 
 import pytest  # noqa: E402
 from fastapi import FastAPI  # noqa: E402

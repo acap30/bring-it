@@ -37,9 +37,9 @@ Run from `backend/` with the venv active (needs `backend/.env`; copy it from `.e
 
 - Install: `pip install -r requirements-dev.txt`
 - Run: `uvicorn app.main:app --reload`
-- Test: `pytest`
+- Test: `pytest`. Integration tests run when `DB_USER`/`DB_PASSWORD` are exported, and only against `TEST_DB_NAME` (default `bringit_test`, must exist). It is migrated automatically.
 - Lint: `ruff check .`
-- Migrate: `alembic upgrade head`
+- Migrate: `alembic upgrade head` (run it on the dev DB after pulling new migrations; the app refuses to start while the DB is behind)
 - New migration: `alembic revision --autogenerate -m "<message>"` (review the generated file before committing)
 
 Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. `JWT_SECRET_KEY` is required (see `.env.example`). DB access is **sync** SQLAlchemy 2.0 with PyMySQL.

@@ -8,10 +8,14 @@ from app.api.errors import register_error_handlers
 from app.api.routes import auth, health, users
 from app.core.config import get_settings
 from app.infrastructure.database.engine import dispose_engine
+from app.infrastructure.database.migrations import ensure_schema_up_to_date
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # Tests manage their own database (see tests/conftest.py).
+    if get_settings().environment != "test":
+        ensure_schema_up_to_date()
     yield
     dispose_engine()
 

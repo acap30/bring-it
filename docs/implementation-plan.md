@@ -99,7 +99,7 @@ Frontend tasks:
 
 **Goal:** Implement private multiplayer rooms and participant management.
 
-Tasks:
+Backend tasks:
 
 - [ ] Implement room creation.
 - [ ] Generate unique room codes.
@@ -111,16 +111,72 @@ Tasks:
 - [ ] Implement host assignment.
 - [ ] Implement room lifecycle status.
 - [ ] Handle participant disconnections.
-- [ ] Implement the basic lobby interface.
 - [ ] Add room-related backend tests.
+
+Frontend tasks:
+
+- [ ] Build the lobby page (replaces the `/` placeholder): create a room, or join one by code.
+- [ ] Add the room page at `/room/:roomCode`, showing the room code, participants and host. Opening the URL joins the room if the user isn't a member yet, so a shared link works on its own.
+- [ ] After creating a room, take the host to its room page and show the room code and the share URL (`<origin>/room/<roomCode>`), each with a copy-to-clipboard button.
+- [ ] Implement leaving a room from the UI.
+- [ ] Show backend errors (room not found, room full, room unavailable).
+- [ ] Connect the lobby and room pages to the backend room API through `src/lib/api.ts`.
 
 **Completion criteria:**
 
 - Authenticated users can create and join rooms.
+- Users can create, join and leave rooms through the frontend.
+- After creating a room, the host can copy the room code and the share URL; opening the URL joins the room.
 - Room membership is validated.
 - Room capacity is enforced.
 - Host and participant information is maintained.
 - Multiple independent rooms can operate simultaneously.
+
+### M3b – Guest Participation
+
+**Goal:** Let players join and play without registering.
+
+Backend tasks:
+
+- [ ] Alembic migration on `users`: add an `is_guest` flag and a `guest_room_id` FK to `rooms` (set only for guests); make `email` and `password_hash` nullable for guests.
+- [ ] "Join room as guest" endpoint: takes a room code and a display name. In one transaction it checks the room can be joined (exists, open, not full), creates a guest user bound to that room with a generated unique username, joins the room and returns access + refresh tokens. If the room can't be joined, no guest is created.
+- [ ] Restrict guests to their room: reject room creation by guests and joining any room other than `guest_room_id` (`PermissionDeniedError` → 403). Expose `is_guest` and the guest's room on the current user.
+- [ ] Rejoin: a guest who left can rejoin its own room as the same guest; the `RoomPlayer` is reactivated (capacity is checked again; the host role is not given back).
+- [ ] Delete a room's guest users, and with them their refresh tokens, in the same transaction that ends the room.
+- [ ] Reject guest accounts at `/auth/login`.
+- [ ] Add backend tests: guest join with no guest left behind on failure, guest refused room creation and other rooms, leave and rejoin as the same guest, a guest inheriting the host role, guests deleted when the room ends (their tokens then return 401).
+
+Frontend tasks:
+
+- [ ] Make the home page (`/`) and the room page accessible without login (move them out of `RequireAuth`; `/login` and `/register` stay guest-only).
+- [ ] Simplify the home page UI to two buttons: "Create room" and "Join room". "Create room" sends visitors who aren't logged in, and guests, to the login page first (UX only; the backend enforces it).
+- [ ] One "Join room" flow: enter a room code and open the room page. A registered user joins with their account. A guest whose session belongs to this room rejoins as the same guest. Anyone else joins as a new guest.
+- [ ] Guest display name prompt on the room page: a visitor with no matching session must enter a display name (validation mirrors the backend) before entering the room. Submitting it calls "join room as guest"; the room isn't shown until that succeeds. A new guest session replaces any previous one, so the browser holds one guest session at a time.
+- [ ] Keep the guest session through `useAuth()` / `src/lib/api.ts`, stored the same way as a registered session, together with the guest's room.
+- [ ] Clear the guest session in the frontend when the backend reports that the guest no longer exists (room ended).
+- [ ] Mark guests in the UI (header badge, participant list).
+
+**Completion criteria:**
+
+- The home page works without login and offers "Create room" and "Join room".
+- A visitor without an account can join a room by code after entering a display name on the room page.
+- A guest can leave and rejoin its room as the same guest, and enters any other room as a new guest.
+- Guests can't create rooms or join other rooms; the backend enforces this.
+- A guest can become host when the host role is transferred.
+- When a room ends, its guests no longer exist and their tokens stop working.
+- Guests can't log in with a password.
+
+**Decisions:**
+
+- **Guests** are `users` rows with `is_guest = true`, no email and no password, bound to one room through `guest_room_id`. They get the same JWT access and refresh tokens, so `CurrentUser`, membership and host checks need little guest-specific code.
+- **Room-scoped lifetime:** a guest exists only within its room. The guest is deleted in the same transaction that ends the room, and its refresh tokens cascade with it. Access tokens stop working at once, because `user_from_access_token` returns 401 for a missing user. So no separate cleanup of guest rows is needed.
+- **Leaving:** an explicit leave only marks the guest's `RoomPlayer` inactive (and transfers the host role if the guest held it). The guest row stays until the room ends. That way chat, activity and score history stay intact, and the guest can rejoin. Disconnects never delete a guest.
+- **One guest session per browser:** joining another room as a guest replaces the stored session. If the guest then goes back to the first room, they join it as a new guest. The old guest stays inactive there until the room ends. This keeps the single-session storage and refresh lock in `src/lib/api.ts` unchanged.
+- **Guest scope:** guests can't create rooms, which avoids unlimited anonymous room creation. A guest can inherit the host role through normal host transfer, so a room never has to close just because only guests remain.
+- **Routes:** this replaces the M2 rule that `/` requires login. `/` and the room page are public. A guest is created only when a display name is submitted and the room can be joined, so just browsing or a failed join creates no guest rows.
+- **Guest names:** the guest enters a display name on the room page (same character rules as usernames). The backend generates a unique username (e.g. `guest_<random>`), and the display name goes in `RoomPlayer.display_name`. For registered users, the display name is their username.
+- **Session lifetime:** the room's lifetime, capped by the refresh token's 24 h expiry. A guest can't log back in. After the token expires, the visitor comes back as a new guest.
+- **Not done yet:** a guest can't be converted into a registered account.
 
 ### M4 – Room Settings & Document Locking
 
@@ -376,6 +432,7 @@ A milestone should only be considered complete when its functionality has been i
 - [x] M1 – Project Initialization
 - [x] M2 – Database & Authentication
 - [ ] M3 – Room Management
+- [ ] M3b – Guest Participation
 - [ ] M4 – Room Settings & Document Locking
 - [ ] M5 – RabbitMQ & Event Persistence
 - [ ] M6 – Game Logic & WebSockets

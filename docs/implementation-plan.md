@@ -110,7 +110,7 @@ Backend tasks:
 - [ ] Implement participant management.
 - [ ] Implement host assignment.
 - [ ] Implement room lifecycle status.
-- [ ] Handle participant disconnections.
+- [ ] Keep membership separate from connection status: `RoomPlayer.is_active` is false only after the player leaves, and nothing in M3 treats a missing client as a leave. Disconnect detection comes with the WebSockets in M4 (see Decisions).
 - [ ] Add room-related backend tests.
 
 Frontend tasks:
@@ -194,6 +194,7 @@ Tasks:
 - [ ] Implement automatic editor promotion.
 - [ ] Handle participant disconnects and stale locks.
 - [ ] Introduce the WebSocket infrastructure required for settings synchronization.
+- [ ] Track each participant's connection status from their room WebSocket (connected or disconnected; a reconnect restores it), broadcast changes, and show it in the participant list. A disconnect doesn't make the player leave the room (moved here from M3).
 - [ ] Broadcast settings updates and editor changes.
 - [ ] Implement the Room Settings frontend.
 - [ ] Add tests for locking, queue ordering, and concurrent access.
@@ -205,6 +206,7 @@ Tasks:
 - Changes are synchronized in real time.
 - The next eligible participant receives editing access after lock release.
 - Disconnects do not leave the document permanently locked.
+- Participants can see who is connected, and reconnecting restores a participant's status.
 - The backend enforces all locking rules.
 
 ### M5 – RabbitMQ & Event Persistence

@@ -329,7 +329,7 @@ Potential fields:
 - `display_name`
 - `is_host`
 - `joined_at`
-- `is_active`
+- `is_active` (false after the player leaves; a disconnect doesn't change it, since connection status is tracked separately over the room WebSocket from M4)
 
 ### Category
 

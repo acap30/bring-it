@@ -6,7 +6,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 - [docs/requirements.md](docs/requirements.md): what the app must do
 - [docs/architecture.md](docs/architecture.md): stack, layers, data model, real-time design
-- [docs/implementation-plan.md](docs/implementation-plan.md): milestones M1–M9, branching, progress
+- [docs/implementation-plan.md](docs/implementation-plan.md): milestones M1–M9 (plus M3b), branching, progress
 
 ## Stack
 

@@ -37,7 +37,19 @@ A registered user can:
 - Use video communication and text chat.
 - View game activity and scores.
 
-### 3.2 Room Host
+### 3.2 Guest
+
+A guest joins a single room without registering by entering a display name. Within that room, a guest can:
+
+- Participate in a game.
+- Use video communication and text chat.
+- View game activity and scores.
+- Leave and rejoin the room as the same guest.
+- Inherit the host role.
+
+A guest cannot create rooms or join other rooms, and stops existing when the room ends.
+
+### 3.3 Room Host
 
 The room host is the user who creates the room.
 
@@ -50,7 +62,7 @@ In addition to regular participant functionality, the host can:
 
 Being the host does not automatically mean that the host currently owns the Room Settings editing lock.
 
-### 3.3 Room Settings Editor
+### 3.4 Room Settings Editor
 
 The Room Settings editor is the participant who currently holds the editing lock.
 
@@ -64,6 +76,7 @@ The application must provide:
 
 - User registration.
 - User login.
+- Room-scoped guest access without registration.
 - Secure password storage.
 - Authentication for protected operations.
 - Authorization based on user roles and room membership.

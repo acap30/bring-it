@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import TextField from '../../components/common/TextField'
 import { ApiError } from '../../lib/api'
 import { useAuth } from './authContext'
@@ -17,6 +17,8 @@ const INITIAL_VALUES: RegisterValues = {
 
 function RegisterPage() {
   const { register } = useAuth()
+  // Where to go after registering (see GuestOnly); passed on if the user logs in instead.
+  const { state } = useLocation()
   const [values, setValues] = useState(INITIAL_VALUES)
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -43,7 +45,7 @@ function RegisterPage() {
     setPending(true)
     setServerError(null)
     try {
-      // Registering also logs in; GuestOnly then redirects to the home page.
+      // Registering also logs in; GuestOnly then redirects.
       await register({
         username: values.username,
         email: values.email,
@@ -97,7 +99,7 @@ function RegisterPage() {
 
         <p className="text-center text-sm text-muted">
           Already have an account?{' '}
-          <Link to="/login" className="text-accent hover:underline">
+          <Link to="/login" state={state} className="text-accent hover:underline">
             Log in
           </Link>
         </p>

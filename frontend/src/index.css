@@ -21,3 +21,16 @@
   --color-warning: var(--color-amber-500);
   --color-success: var(--color-emerald-500);
 }
+
+/* Shared component styles. */
+@utility btn-primary {
+  @apply rounded-md bg-primary px-4 py-2 font-medium hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility btn-secondary {
+  @apply rounded-md border border-border px-4 py-2 font-medium hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility form-card {
+  @apply flex flex-col gap-4 rounded-xl border border-border bg-surface/60 p-6;
+}

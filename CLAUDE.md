@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state, protected routes).
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is in progress: the room UI (home page, room page, leaving) is built on a fake room API; the backend and the integration are still to do.
 
 ### Frontend
 
@@ -31,7 +31,9 @@ Run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
 
 Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Theme colors are defined once in `src/index.css` (`@theme`); use the tokens (`bg-primary`, `text-muted`, …) instead of raw palette colors. Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
 
-Backend calls go through `src/lib/api.ts` (`apiRequest`, with `auth: true` for protected endpoints); never call `fetch` directly or start a token refresh elsewhere. Auth state comes from `useAuth()` (`src/features/auth/authContext.ts`), and protected pages go under `RequireAuth` in `src/App.tsx`. Vitest runs in jsdom.
+Backend calls go through `src/lib/api.ts` (`apiRequest`, with `auth: true` for protected endpoints); never call `fetch` directly or start a token refresh elsewhere. Auth state comes from `useAuth()` (`src/features/auth/authContext.ts`). The home and room pages are public and handle the logged-out state themselves; `/login` and `/register` go under `GuestOnly` in `src/App.tsx`. To bring a user back after login, link to `/login` with router state `{ returnTo, resume }` (see `routeGuards.tsx`). Vitest runs in jsdom.
+
+Shared component classes (`btn-primary`, `btn-secondary`, `form-card`) are defined in `src/index.css`. Room calls go through `src/features/rooms/roomsApi.ts`, which is a fake backed by `localStorage` until the backend room API exists.
 
 ### Backend
 

@@ -45,6 +45,8 @@ def test_create_and_read_room(client: TestClient) -> None:
 def test_rooms_require_login(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
     assert client.post("/rooms", json={"name": "Friday game"}).status_code == 401
     assert client.get("/rooms/ABCDEF").status_code == 401
+    assert client.post("/rooms/ABCDEF/join").status_code == 401
+    assert client.post("/rooms/ABCDEF/leave").status_code == 401
     assert fake_uow.rooms.rooms == {}
 
 
@@ -62,3 +64,34 @@ def test_non_member_gets_403_and_unknown_code_404(client: TestClient) -> None:
 
     assert client.get(f"/rooms/{room['code']}", headers=bob).status_code == 403
     assert client.get("/rooms/NOSUCH", headers=bob).status_code == 404
+
+
+def test_join_and_leave(client: TestClient) -> None:
+    ana, bob = _auth_headers(client, "Ana"), _auth_headers(client, "Bob")
+    room = client.post("/rooms", json={"name": "Friday game"}, headers=ana).json()
+    url = f"/rooms/{room['code']}"
+
+    joined = client.post(f"{url}/join", headers=bob)
+
+    assert joined.status_code == 200
+    new_player = {"user_id": 2, "display_name": "Bob", "is_host": False}
+    assert joined.json() == {**room, "players": [*room["players"], new_player]}
+
+    left = client.post(f"{url}/leave", headers=bob)
+    assert left.status_code == 204
+    assert left.content == b""
+    assert client.post(f"{url}/leave", headers=bob).status_code == 403
+    assert client.get(url, headers=bob).status_code == 403
+
+
+def test_join_ended_room_returns_409_and_unknown_code_404(client: TestClient) -> None:
+    ana = _auth_headers(client, "Ana")
+    room = client.post("/rooms", json={"name": "Friday game"}, headers=ana).json()
+    client.post(f"/rooms/{room['code']}/leave", headers=ana)
+
+    ended = client.post(f"/rooms/{room['code']}/join", headers=ana)
+
+    assert ended.status_code == 409
+    assert ended.json() == {"detail": "This room is no longer available."}
+    assert client.post("/rooms/NOSUCH/join", headers=ana).status_code == 404
+    assert client.post("/rooms/NOSUCH/leave", headers=ana).status_code == 404

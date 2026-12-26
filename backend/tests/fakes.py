@@ -95,6 +95,33 @@ class FakeRoomRepository:
     def get_by_code(self, code: str) -> Room | None:
         return self.rooms.get(code)
 
+    def get_by_code_for_update(self, code: str) -> Room | None:
+        return self.rooms.get(code)
+
+    def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
+        room = self._by_id(room_id)
+        player = RoomPlayer(user_id, display_name, is_host=False, joined_at=datetime.now(UTC))
+        self.rooms[room.code] = replace(room, players=(*room.players, player))
+
+    def deactivate_player(self, room_id: int, user_id: int) -> None:
+        room = self._by_id(room_id)
+        remaining = tuple(p for p in room.players if p.user_id != user_id)
+        self.rooms[room.code] = replace(room, players=remaining)
+
+    def set_host(self, room_id: int, user_id: int) -> None:
+        room = self._by_id(room_id)
+        players = tuple(
+            replace(p, is_host=True) if p.user_id == user_id else p for p in room.players
+        )
+        self.rooms[room.code] = replace(room, host_id=user_id, players=players)
+
+    def end(self, room_id: int) -> None:
+        room = self._by_id(room_id)
+        self.rooms[room.code] = replace(room, status=RoomStatus.ENDED)
+
+    def _by_id(self, room_id: int) -> Room:
+        return next(room for room in self.rooms.values() if room.id == room_id)
+
 
 class FakeUnitOfWork:
     """Changes apply immediately; commit() only counts calls."""

@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is in progress: the room UI (home page, room page, leaving) is built on a fake room API, and the backend can create and look up rooms; joining, leaving and the integration are still to do.
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is in progress: the room UI (home page, room page, leaving) is built on a fake room API, and the backend room API (create, look up, join, leave) is done; connecting the two is still to do.
 
 ### Frontend
 
@@ -46,7 +46,7 @@ Run from `backend/` with the venv active (needs `backend/.env`; copy it from `.e
 - Migrate: `alembic upgrade head` (run it on the dev DB after pulling new migrations; the app refuses to start while the DB revision differs from the code; `SKIP_SCHEMA_CHECK=true` overrides this)
 - New migration: `alembic revision --autogenerate -m "<message>"` (review the generated file before committing)
 
-Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. `JWT_SECRET_KEY` is required (see `.env.example`). DB access is **sync** SQLAlchemy 2.0 with PyMySQL.
+Configuration lives in `app/core/config.py` (pydantic-settings). The DB URL is built from `DB_*` env vars. `JWT_SECRET_KEY` is required (see `.env.example`). DB access is **sync** SQLAlchemy 2.0 with PyMySQL, at `READ COMMITTED` isolation: to check and change shared state, lock the row first (`..._for_update`), then read.
 
 Use cases live in `app/application/`, rules and ports (Protocols, domain errors) in `app/domain/`, SQLAlchemy models, repositories and the unit of work in `app/infrastructure/database/`. Protected routes take a `CurrentUser` parameter (`app/api/dependencies.py`). Tests swap the database for `tests/fakes.FakeUnitOfWork` via `app.dependency_overrides[get_uow]`.
 

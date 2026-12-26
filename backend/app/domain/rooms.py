@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from app.domain.errors import PermissionDeniedError, ValidationError
+from app.domain.errors import ConflictError, PermissionDeniedError, ValidationError
 
 ROOM_NAME_MAX_LENGTH = 50
 DEFAULT_MAX_PLAYERS = 4
@@ -13,6 +13,7 @@ ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 class RoomStatus(StrEnum):
     OPEN = "open"
+    ENDED = "ended"
 
 
 @dataclass(frozen=True)
@@ -35,9 +36,25 @@ class Room:
     players: tuple[RoomPlayer, ...]
     """Active players only, in the order they joined."""
 
+    def is_member(self, user_id: int) -> bool:
+        return any(player.user_id == user_id for player in self.players)
+
     def ensure_member(self, user_id: int) -> None:
-        if all(player.user_id != user_id for player in self.players):
+        if not self.is_member(user_id):
             raise PermissionDeniedError("You are not a member of this room.")
+
+    def ensure_joinable(self) -> None:
+        if self.status is not RoomStatus.OPEN:
+            raise ConflictError("This room is no longer available.")
+        if len(self.players) >= self.max_players:
+            raise ConflictError("This room is full.")
+
+    def next_host(self, leaving_user_id: int) -> RoomPlayer | None:
+        """Who is host once this player has left: the current host if they stay, otherwise
+        whoever joined earliest. None if nobody is left."""
+        remaining = [player for player in self.players if player.user_id != leaving_user_id]
+        current = next((player for player in remaining if player.is_host), None)
+        return current or next(iter(remaining), None)
 
 
 @dataclass(frozen=True)

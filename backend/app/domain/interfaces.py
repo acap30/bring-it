@@ -41,6 +41,26 @@ class RoomRepository(Protocol):
 
     def get_by_code(self, code: str) -> Room | None: ...
 
+    def get_by_code_for_update(self, code: str) -> Room | None:
+        """Fetch and lock the room until commit, so changes to its players serialize."""
+        ...
+
+    # The caller must hold the lock from get_by_code_for_update for the methods below.
+
+    def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
+        """Add a player who isn't the host, or bring back one who left."""
+        ...
+
+    def deactivate_player(self, room_id: int, user_id: int) -> None:
+        """Mark a player as having left. They also stop being host."""
+        ...
+
+    def set_host(self, room_id: int, user_id: int) -> None:
+        """Make an active player the host. The previous host must have left."""
+        ...
+
+    def end(self, room_id: int) -> None: ...
+
 
 class UnitOfWork(Protocol):
     """One transaction. Nothing is persisted until commit()."""

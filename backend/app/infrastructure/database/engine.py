@@ -10,7 +10,15 @@ from app.core.config import get_settings
 def get_engine() -> Engine:
     """Create the engine lazily so importing the app never opens a connection."""
     settings = get_settings()
-    return create_engine(settings.database_url, pool_pre_ping=True, echo=settings.debug)
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        echo=settings.debug,
+        # Reads made after waiting for a row lock must see what the previous holder committed.
+        # Under MySQL's default (REPEATABLE READ) they would use the snapshot taken by the
+        # transaction's first read, e.g. the login check, and could overfill a room.
+        isolation_level="READ COMMITTED",
+    )
 
 
 def check_database_connection() -> bool:

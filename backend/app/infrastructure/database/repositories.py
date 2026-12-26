@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, Select, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.infrastructure.database.models import (
     RoomModel,
     RoomPlayerModel,
     UserModel,
+    utcnow_naive,
 )
 
 
@@ -163,12 +164,60 @@ class SqlAlchemyRoomRepository:
         return _room(model, [host])
 
     def get_by_code(self, code: str) -> Room | None:
-        model = self._session.scalar(select(RoomModel).where(RoomModel.code == code))
+        return self._load(select(RoomModel).where(RoomModel.code == code))
+
+    def get_by_code_for_update(self, code: str) -> Room | None:
+        # The players are read after the lock is granted. That read sees what the previous
+        # lock holder committed because the engine uses READ COMMITTED (see engine.py).
+        return self._load(select(RoomModel).where(RoomModel.code == code).with_for_update())
+
+    def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
+        player = self._session.scalar(select(RoomPlayerModel).where(*_is_player(room_id, user_id)))
+        if player is None:
+            player = RoomPlayerModel(room_id=room_id, user_id=user_id)
+            self._session.add(player)
+        player.display_name = display_name
+        player.is_host = False
+        player.is_active = True
+        player.joined_at = utcnow_naive()
+        self._session.flush()
+
+    def deactivate_player(self, room_id: int, user_id: int) -> None:
+        self._session.execute(
+            update(RoomPlayerModel)
+            .where(*_is_player(room_id, user_id))
+            .values(is_active=False, is_host=False)
+        )
+
+    def set_host(self, room_id: int, user_id: int) -> None:
+        self._session.execute(
+            update(RoomPlayerModel).where(*_is_player(room_id, user_id)).values(is_host=True)
+        )
+        self._session.execute(
+            update(RoomModel).where(RoomModel.id == room_id).values(host_id=user_id)
+        )
+
+    def end(self, room_id: int) -> None:
+        self._session.execute(
+            update(RoomModel)
+            .where(RoomModel.id == room_id)
+            .values(status=RoomStatus.ENDED.value)
+        )
+
+    def _load(self, query: Select[tuple[RoomModel]]) -> Room | None:
+        # populate_existing: use the fetched values even for rows this session already holds.
+        fresh = {"populate_existing": True}
+        model = self._session.scalar(query, execution_options=fresh)
         if model is None:
             return None
         players = self._session.scalars(
             select(RoomPlayerModel)
             .where(RoomPlayerModel.room_id == model.id, RoomPlayerModel.is_active.is_(True))
-            .order_by(RoomPlayerModel.joined_at, RoomPlayerModel.id)
+            .order_by(RoomPlayerModel.joined_at, RoomPlayerModel.id),
+            execution_options=fresh,
         )
         return _room(model, players)
+
+
+def _is_player(room_id: int, user_id: int) -> tuple[ColumnElement[bool], ...]:
+    return (RoomPlayerModel.room_id == room_id, RoomPlayerModel.user_id == user_id)

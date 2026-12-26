@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import TextField from '../../components/common/TextField'
 import { ApiError } from '../../lib/api'
 import { useAuth } from './authContext'
@@ -11,6 +11,8 @@ const INITIAL_VALUES: LoginValues = { username: '', password: '' }
 
 function LoginPage() {
   const { login } = useAuth()
+  // Where to go after logging in (see GuestOnly); passed on if the user registers instead.
+  const { state } = useLocation()
   const [values, setValues] = useState(INITIAL_VALUES)
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -37,7 +39,7 @@ function LoginPage() {
     setPending(true)
     setServerError(null)
     try {
-      // On success GuestOnly redirects to the home page.
+      // On success GuestOnly redirects.
       await login(values.username, values.password)
     } catch (error) {
       setServerError(error instanceof ApiError ? error.message : 'Something went wrong.')
@@ -82,7 +84,7 @@ function LoginPage() {
 
         <p className="text-center text-sm text-muted">
           No account yet?{' '}
-          <Link to="/register" className="text-accent hover:underline">
+          <Link to="/register" state={state} className="text-accent hover:underline">
             Register
           </Link>
         </p>

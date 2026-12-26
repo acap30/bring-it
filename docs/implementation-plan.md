@@ -93,7 +93,7 @@ Frontend tasks:
 - **Not done yet:** expired refresh-token rows aren't cleaned up, and login has no rate limiting.
 - **Frontend session:** the access token is kept in memory only, and the refresh token in `localStorage` so a reload keeps the user logged in. All auth requests go through `frontend/src/lib/api.ts`, which refreshes on a 401 and retries once. Only one refresh runs at a time: requests in a tab share the in-flight refresh, and a Web Lock serializes refreshes across tabs (the stored token is re-read inside the lock). This prevents the backend's replay detection from logging the user out.
 - **Frontend validation** mirrors the backend rules (`backend/app/domain/users.py`) for UX only. The password strength bar (low / medium / high) is a hint and isn't enforced.
-- **Routes:** `/` requires login (placeholder for the M3 lobby), and `/login` and `/register` are guest-only. The guards are UX only; the backend enforces authentication.
+- **Routes:** `/login` and `/register` are only for logged-out users. The guard is UX only; the backend enforces authentication. `/` required login in M2 and is public since M3 (see M3 decisions).
 
 ### M3 – Room Management
 
@@ -115,12 +115,12 @@ Backend tasks:
 
 Frontend tasks:
 
-- [ ] Build the lobby page (replaces the `/` placeholder): create a room, or join one by code.
-- [ ] Add the room page at `/room/:roomCode`, showing the room code, participants and host. Opening the URL joins the room if the user isn't a member yet, so a shared link works on its own.
-- [ ] After creating a room, take the host to its room page and show the room code and the share URL (`<origin>/room/<roomCode>`), each with a copy-to-clipboard button.
-- [ ] Implement leaving a room from the UI.
-- [ ] Show backend errors (room not found, room full, room unavailable).
-- [ ] Connect the lobby and room pages to the backend room API through `src/lib/api.ts`.
+- [x] Build the home page (replaces the `/` placeholder): create a room, or join one by code.
+- [x] Add the room page at `/room/:roomCode`, showing the room code, participants and host. A visitor who isn't in the room is asked how to enter, so a shared link works on its own.
+- [x] After creating a room, take the host to its room page and show the room code and the share URL (`<origin>/room/<roomCode>`), each with a copy-to-clipboard button.
+- [x] Implement leaving a room from the UI.
+- [x] Show room errors (room not found, room full, room unavailable).
+- [ ] Connect the home and room pages to the backend room API through `src/lib/api.ts`, replacing the fake in `src/features/rooms/roomsApi.ts`. Don't merge `dev` into `main` before this is done.
 
 **Completion criteria:**
 
@@ -131,6 +131,19 @@ Frontend tasks:
 - Room capacity is enforced.
 - Host and participant information is maintained.
 - Multiple independent rooms can operate simultaneously.
+
+**Decisions:**
+
+- **Public pages:** `/` and `/room/:roomCode` open without login. No room data is requested until the user logs in, and the backend enforces access.
+- **Creating a room** requires login. The "Create room" button sends logged-out users to login, then back to the open form.
+- **Entering a room:** members go straight in. Anyone else gets a choice screen, both from a shared link and from a code typed on the home page: log in, or enter as the current user or with another account. After logging in or registering there, the user enters without being asked again. "Enter as guest" is shown but disabled until M3b.
+- **Participant list:** correct after a reload, without polling. Live updates come with the WebSockets.
+- **Room API (proposed, to be confirmed with the backend).** The frontend uses a fake with this contract until the endpoints exist:
+  - `POST /rooms` with `{name}` returns the room. The name is 1–50 characters after trimming.
+  - `GET /rooms/{code}` returns the room to active members only; 403 for anyone else, 404 if it doesn't exist.
+  - `POST /rooms/{code}/join` returns the room; 404 if it doesn't exist, 409 if it is full or unavailable. Joining again as a member returns the room and changes nothing.
+  - `POST /rooms/{code}/leave` returns 204.
+  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are uppercase.
 
 ### M3b – Guest Participation
 
@@ -148,10 +161,11 @@ Backend tasks:
 
 Frontend tasks:
 
-- [ ] Make the home page (`/`) and the room page accessible without login (move them out of `RequireAuth`; `/login` and `/register` stay guest-only).
-- [ ] Simplify the home page UI to two buttons: "Create room" and "Join room". "Create room" sends visitors who aren't logged in, and guests, to the login page first (UX only; the backend enforces it).
-- [ ] One "Join room" flow: enter a room code and open the room page. A registered user joins with their account. A guest whose session belongs to this room rejoins as the same guest. Anyone else joins as a new guest.
-- [ ] Guest display name prompt on the room page: a visitor with no matching session must enter a display name (validation mirrors the backend) before entering the room. Submitting it calls "join room as guest"; the room isn't shown until that succeeds. A new guest session replaces any previous one, so the browser holds one guest session at a time.
+- [x] Make the home page (`/`) and the room page accessible without login (done in M3).
+- [x] Simplify the home page UI to two buttons: "Create room" and "Join room" (done in M3).
+- [ ] Make "Create room" send guests to the login page first, as it already does for logged-out visitors (UX only; the backend enforces it).
+- [ ] Enable "Enter as guest" on the room page's choice screen. A guest whose session belongs to this room rejoins right away as the same guest. Anyone else joins as a new guest.
+- [ ] Guest display name prompt on the room page: a visitor who enters as a new guest must enter a display name (validation mirrors the backend) before entering the room. Submitting it calls "join room as guest"; the room isn't shown until that succeeds. A new guest session replaces any previous one, so the browser holds one guest session at a time.
 - [ ] Keep the guest session through `useAuth()` / `src/lib/api.ts`, stored the same way as a registered session, together with the guest's room.
 - [ ] Clear the guest session in the frontend when the backend reports that the guest no longer exists (room ended).
 - [ ] Mark guests in the UI (header badge, participant list).
@@ -173,7 +187,7 @@ Frontend tasks:
 - **Leaving:** an explicit leave only marks the guest's `RoomPlayer` inactive (and transfers the host role if the guest held it). The guest row stays until the room ends. That way chat, activity and score history stay intact, and the guest can rejoin. Disconnects never delete a guest.
 - **One guest session per browser:** joining another room as a guest replaces the stored session. If the guest then goes back to the first room, they join it as a new guest. The old guest stays inactive there until the room ends. This keeps the single-session storage and refresh lock in `src/lib/api.ts` unchanged.
 - **Guest scope:** guests can't create rooms, which avoids unlimited anonymous room creation. A guest can inherit the host role through normal host transfer, so a room never has to close just because only guests remain.
-- **Routes:** this replaces the M2 rule that `/` requires login. `/` and the room page are public. A guest is created only when a display name is submitted and the room can be joined, so just browsing or a failed join creates no guest rows.
+- **Routes:** `/` and the room page are already public (see M3 decisions). A guest is created only when a display name is submitted and the room can be joined, so just browsing or a failed join creates no guest rows.
 - **Guest names:** the guest enters a display name on the room page (same character rules as usernames). The backend generates a unique username (e.g. `guest_<random>`), and the display name goes in `RoomPlayer.display_name`. For registered users, the display name is their username.
 - **Session lifetime:** the room's lifetime, capped by the refresh token's 24 h expiry. A guest can't log back in. After the token expires, the visitor comes back as a new guest.
 - **Not done yet:** a guest can't be converted into a registered account.

@@ -4,6 +4,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from app.domain.errors import ConflictError
+from app.domain.rooms import NewRoom, Room, RoomPlayer, RoomStatus
 from app.domain.users import NewUser, RefreshToken, User
 
 
@@ -63,12 +64,45 @@ class FakeRefreshTokenRepository:
         return [t for t in self.tokens.values() if t.user_id == user_id and not t.is_revoked]
 
 
+class FakeRoomRepository:
+    def __init__(self) -> None:
+        self.rooms: dict[str, Room] = {}
+
+    def add(self, room: NewRoom) -> Room:
+        if room.code in self.rooms:
+            raise ConflictError("Room code is already in use.")
+        now = datetime.now(UTC)
+        stored = Room(
+            id=len(self.rooms) + 1,
+            code=room.code,
+            host_id=room.host_id,
+            name=room.name,
+            max_players=room.max_players,
+            status=RoomStatus.OPEN,
+            created_at=now,
+            players=(
+                RoomPlayer(
+                    user_id=room.host_id,
+                    display_name=room.host_display_name,
+                    is_host=True,
+                    joined_at=now,
+                ),
+            ),
+        )
+        self.rooms[room.code] = stored
+        return stored
+
+    def get_by_code(self, code: str) -> Room | None:
+        return self.rooms.get(code)
+
+
 class FakeUnitOfWork:
     """Changes apply immediately; commit() only counts calls."""
 
     def __init__(self) -> None:
         self.users = FakeUserRepository()
         self.refresh_tokens = FakeRefreshTokenRepository()
+        self.rooms = FakeRoomRepository()
         self.commits = 0
 
     def commit(self) -> None:

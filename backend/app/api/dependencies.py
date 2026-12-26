@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.application.auth_service import AuthService
+from app.application.room_service import RoomService
 from app.core.config import get_settings
 from app.domain.errors import AuthenticationError
 from app.domain.interfaces import UnitOfWork
@@ -35,6 +36,13 @@ def get_auth_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> AuthServic
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_room_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> RoomService:
+    return RoomService(uow)
+
+
+RoomServiceDep = Annotated[RoomService, Depends(get_room_service)]
 
 
 def get_current_user(

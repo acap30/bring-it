@@ -1,8 +1,18 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import CHAR, BigInteger, DateTime, ForeignKey, String
+from sqlalchemy import (
+    CHAR,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.domain.rooms import ROOM_CODE_LENGTH, ROOM_NAME_MAX_LENGTH
 from app.infrastructure.database.base import Base
 
 # Case-insensitive collation: the unique indexes make "Ana" and "ana" clash, and lookups
@@ -39,3 +49,30 @@ class RefreshTokenModel(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+
+
+class RoomModel(Base):
+    __tablename__ = "rooms"
+    __table_args__ = MYSQL_TABLE_ARGS
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    code: Mapped[str] = mapped_column(String(ROOM_CODE_LENGTH), unique=True)
+    host_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(ROOM_NAME_MAX_LENGTH))
+    max_players: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+
+
+class RoomPlayerModel(Base):
+    __tablename__ = "room_players"
+    # One row per user and room: leaving clears is_active, and rejoining sets it again.
+    __table_args__ = (UniqueConstraint("room_id", "user_id"), MYSQL_TABLE_ARGS)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("rooms.id"))
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), index=True)
+    display_name: Mapped[str] = mapped_column(String(32))
+    is_host: Mapped[bool] = mapped_column(Boolean)
+    joined_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)

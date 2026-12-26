@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from sqlalchemy import select, update
@@ -5,8 +6,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.errors import ConflictError
+from app.domain.rooms import NewRoom, Room, RoomPlayer, RoomStatus
 from app.domain.users import NewUser, RefreshToken, User
-from app.infrastructure.database.models import RefreshTokenModel, UserModel
+from app.infrastructure.database.models import (
+    RefreshTokenModel,
+    RoomModel,
+    RoomPlayerModel,
+    UserModel,
+)
 
 
 def _to_db(value: datetime) -> datetime:
@@ -35,6 +42,27 @@ def _refresh_token(model: RefreshTokenModel) -> RefreshToken:
         token_hash=model.token_hash,
         expires_at=_from_db(model.expires_at),
         revoked_at=_from_db(model.revoked_at) if model.revoked_at else None,
+    )
+
+
+def _room(model: RoomModel, players: Iterable[RoomPlayerModel]) -> Room:
+    return Room(
+        id=model.id,
+        code=model.code,
+        host_id=model.host_id,
+        name=model.name,
+        max_players=model.max_players,
+        status=RoomStatus(model.status),
+        created_at=_from_db(model.created_at),
+        players=tuple(
+            RoomPlayer(
+                user_id=player.user_id,
+                display_name=player.display_name,
+                is_host=player.is_host,
+                joined_at=_from_db(player.joined_at),
+            )
+            for player in players
+        ),
     )
 
 
@@ -104,3 +132,43 @@ class SqlAlchemyRefreshTokenRepository:
             .where(RefreshTokenModel.user_id == user_id, RefreshTokenModel.revoked_at.is_(None))
             .values(revoked_at=_to_db(at))
         )
+
+
+class SqlAlchemyRoomRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, room: NewRoom) -> Room:
+        model = RoomModel(
+            code=room.code,
+            host_id=room.host_id,
+            name=room.name,
+            max_players=room.max_players,
+            status=RoomStatus.OPEN.value,
+        )
+        try:
+            # Savepoint: if the code is taken, the caller can retry in the same transaction.
+            with self._session.begin_nested():
+                self._session.add(model)
+                self._session.flush()  # assigns model.id
+                host = RoomPlayerModel(
+                    room_id=model.id,
+                    user_id=room.host_id,
+                    display_name=room.host_display_name,
+                    is_host=True,
+                )
+                self._session.add(host)
+        except IntegrityError as exc:
+            raise ConflictError("Room code is already in use.") from exc
+        return _room(model, [host])
+
+    def get_by_code(self, code: str) -> Room | None:
+        model = self._session.scalar(select(RoomModel).where(RoomModel.code == code))
+        if model is None:
+            return None
+        players = self._session.scalars(
+            select(RoomPlayerModel)
+            .where(RoomPlayerModel.room_id == model.id, RoomPlayerModel.is_active.is_(True))
+            .order_by(RoomPlayerModel.joined_at, RoomPlayerModel.id)
+        )
+        return _room(model, players)

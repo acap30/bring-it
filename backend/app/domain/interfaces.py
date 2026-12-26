@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Protocol
 
+from app.domain.rooms import NewRoom, Room
 from app.domain.users import NewUser, RefreshToken, User
 
 
@@ -32,11 +33,21 @@ class RefreshTokenRepository(Protocol):
     def revoke_all_for_user(self, user_id: int, at: datetime) -> None: ...
 
 
+class RoomRepository(Protocol):
+    def add(self, room: NewRoom) -> Room:
+        """Persist a room with its host as first player. Raises ConflictError if the code
+        is taken; the transaction stays usable, so the caller can retry."""
+        ...
+
+    def get_by_code(self, code: str) -> Room | None: ...
+
+
 class UnitOfWork(Protocol):
     """One transaction. Nothing is persisted until commit()."""
 
     users: UserRepository
     refresh_tokens: RefreshTokenRepository
+    rooms: RoomRepository
 
     def commit(self) -> None: ...
 

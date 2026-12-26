@@ -101,9 +101,9 @@ Frontend tasks:
 
 Backend tasks:
 
-- [ ] Implement room creation.
-- [ ] Generate unique room codes.
-- [ ] Implement room lookup by code.
+- [x] Implement room creation.
+- [x] Generate unique room codes.
+- [x] Implement room lookup by code.
 - [ ] Implement joining a room.
 - [ ] Implement leaving a room.
 - [ ] Implement room capacity validation.
@@ -138,12 +138,12 @@ Frontend tasks:
 - **Creating a room** requires login. The "Create room" button sends logged-out users to login, then back to the open form.
 - **Entering a room:** members go straight in. Anyone else gets a choice screen, both from a shared link and from a code typed on the home page: log in, or enter as the current user or with another account. After logging in or registering there, the user enters without being asked again. "Enter as guest" is shown but disabled until M3b.
 - **Participant list:** correct after a reload, without polling. Live updates come with the WebSockets.
-- **Room API (proposed, to be confirmed with the backend).** The frontend uses a fake with this contract until the endpoints exist:
-  - `POST /rooms` with `{name}` returns the room. The name is 1–50 characters after trimming.
+- **Room API.** `POST /rooms` and `GET /rooms/{code}` are implemented; join and leave are still proposed. The frontend uses a fake with this contract until it is connected to the backend:
+  - `POST /rooms` with `{name}` returns the room (201). The name is 1–50 characters after trimming. `max_players` is always 4 for now and can't be set in the request.
   - `GET /rooms/{code}` returns the room to active members only; 403 for anyone else, 404 if it doesn't exist.
   - `POST /rooms/{code}/join` returns the room; 404 if it doesn't exist, 409 if it is full or unavailable. Joining again as a member returns the room and changes nothing.
   - `POST /rooms/{code}/leave` returns 204.
-  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are uppercase.
+  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are 6 uppercase characters without 0/O and 1/I, and lookups ignore case.
 
 ### M3b – Guest Participation
 

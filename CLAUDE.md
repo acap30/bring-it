@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is in progress: the room UI (home page, room page, leaving) is built on a fake room API; the backend and the integration are still to do.
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is in progress: the room UI (home page, room page, leaving) is built on a fake room API, and the backend can create and look up rooms; joining, leaving and the integration are still to do.
 
 ### Frontend
 

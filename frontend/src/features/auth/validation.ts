@@ -27,12 +27,19 @@ const SPECIAL = /[^A-Za-z0-9\s]/
 const NON_LETTER = /\P{L}/u
 
 export function validateUsername(value: string): string | undefined {
-  const username = value.trim()
-  if (!username) return 'Username is required.'
-  if (username.length < 3 || username.length > 32) {
-    return 'Username must be 3–32 characters.'
-  }
-  if (!USERNAME_PATTERN.test(username)) {
+  return validateName(value, 'Username')
+}
+
+/** The name a guest picks: same rules as a username, but it doesn't have to be unique. */
+export function validateDisplayName(value: string): string | undefined {
+  return validateName(value, 'Display name')
+}
+
+function validateName(value: string, label: string): string | undefined {
+  const name = value.trim()
+  if (!name) return `${label} is required.`
+  if (name.length < 3 || name.length > 32) return `${label} must be 3–32 characters.`
+  if (!USERNAME_PATTERN.test(name)) {
     return 'Use only letters, numbers, underscores and hyphens.'
   }
 }

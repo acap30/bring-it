@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import GuestBadge from '../../components/common/GuestBadge'
 import { ApiError } from '../../lib/api'
 import { useAuth } from '../auth/authContext'
 import CopyButton from './CopyButton'
@@ -7,7 +8,7 @@ import { leaveRoom, type Room } from './roomsApi'
 
 /** The room as its members see it. */
 function RoomView({ room }: { room: Room }) {
-  const { user } = useAuth()
+  const { user, checkSession } = useAuth()
   const navigate = useNavigate()
   const [leaving, setLeaving] = useState(false)
   const [leaveError, setLeaveError] = useState<string | null>(null)
@@ -22,6 +23,8 @@ function RoomView({ room }: { room: Room }) {
     try {
       await leaveRoom(room.code)
       navigate('/', { replace: true })
+      // If the guest was the last player, the room and their session have just ended.
+      if (user?.is_guest) void checkSession()
     } catch (error) {
       setLeaveError(error instanceof ApiError ? error.message : 'Something went wrong.')
       setLeaving(false)
@@ -84,14 +87,19 @@ function RoomView({ room }: { room: Room }) {
                 className="flex items-center justify-between gap-4 rounded-md bg-surface px-3 py-2"
               >
                 <span className="min-w-0 wrap-break-word">
-                  {player.display_name}
+                  {player.display_name}{' '}
+                  {/* Display names can repeat in a room; usernames can't. */}
+                  <span className="text-sm text-muted">@{player.username}</span>
                   {player.user_id === user?.id && (
                     <span className="text-muted"> (you)</span>
                   )}
                 </span>
-                {player.is_host && (
-                  <span className="text-sm font-medium text-accent">Host</span>
-                )}
+                <span className="flex items-center gap-2">
+                  {player.is_guest && <GuestBadge />}
+                  {player.is_host && (
+                    <span className="text-sm font-medium text-accent">Host</span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import GuestBadge from '../../components/common/GuestBadge'
 import TextField from '../../components/common/TextField'
 import { ApiError } from '../../lib/api'
 import { useAuth } from '../auth/authContext'
@@ -16,9 +17,11 @@ function HomePage() {
     location.state?.resume ? 'create' : null,
   )
 
+  // UX only: the backend rejects room creation by guests and without a login.
+  const canCreateRoom = user !== null && !user.is_guest
+
   function handleCreateClick() {
-    // UX only: the backend rejects room creation without a login.
-    if (status === 'authenticated') setOpenForm('create')
+    if (canCreateRoom) setOpenForm('create')
     else navigate('/login', { state: { returnTo: '/', resume: true } })
   }
 
@@ -33,6 +36,7 @@ function HomePage() {
         {status === 'authenticated' && (
           <>
             <span className="text-muted">@{user?.username}</span>
+            {user?.is_guest && <GuestBadge />}
             <button type="button" onClick={() => void logout()} className="btn-secondary">
               Log out
             </button>
@@ -51,6 +55,13 @@ function HomePage() {
         </div>
 
         <div className="flex w-full max-w-sm flex-col gap-4">
+          {/* Set by AuthProvider when a guest is sent here from their room's page. */}
+          {status === 'anonymous' && location.state?.guestSessionOver && (
+            <p role="status" className="form-card text-center">
+              Your guest session is over: the room ended or the session expired.
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <button type="button" onClick={handleCreateClick} className="btn-primary">
               Create room
@@ -64,7 +75,7 @@ function HomePage() {
             </button>
           </div>
 
-          {openForm === 'create' && status === 'authenticated' && <CreateRoomForm />}
+          {openForm === 'create' && canCreateRoom && <CreateRoomForm />}
           {openForm === 'join' && <JoinRoomForm />}
         </div>
       </main>

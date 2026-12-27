@@ -69,9 +69,10 @@ class AuthService:
 
     def login(self, username: str, password: str) -> TokenPair:
         user = self._uow.users.get_by_username(username)
-        if user is None:
-            # Hashing costs the same as verifying, so an unknown username takes as long
-            # as a wrong password and response timing does not reveal which names exist.
+        if user is None or user.password_hash is None:
+            # Unknown username, or a guest: guests have no password and can't log in.
+            # Hashing costs the same as verifying, so both take as long as a wrong
+            # password and response timing does not reveal which names exist.
             self._hasher.hash(password)
             raise AuthenticationError(INVALID_CREDENTIALS)
         if not self._hasher.verify(user.password_hash, password):

@@ -12,20 +12,34 @@ PASSWORD_MAX_LENGTH = 128
 
 @dataclass(frozen=True)
 class User:
+    """A registered user, or a guest bound to one room. Guests have no email or password;
+    registered users have no guest room."""
+
     id: int
     username: str
-    email: str
-    password_hash: str
+    email: str | None
+    password_hash: str | None
     created_at: datetime
+    is_guest: bool = False
+    guest_room_id: int | None = None
+    guest_room_code: str | None = None
 
 
 @dataclass(frozen=True)
 class NewUser:
-    """A user that has not been persisted yet (no id or timestamp)."""
+    """A registered user that has not been persisted yet (no id or timestamp)."""
 
     username: str
     email: str
     password_hash: str
+
+
+@dataclass(frozen=True)
+class NewGuest:
+    """A guest that has not been persisted yet."""
+
+    username: str
+    guest_room_id: int
 
 
 @dataclass(frozen=True)

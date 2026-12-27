@@ -47,7 +47,7 @@ A guest joins a single room without registering by entering a display name. With
 - Leave and rejoin the room as the same guest.
 - Inherit the host role.
 
-A guest cannot create rooms or join other rooms, and stops existing when the room ends.
+A guest cannot create rooms or join other rooms, and loses access when the room ends. The room's history still shows the guest.
 
 ### 3.3 Room Host
 

@@ -34,8 +34,10 @@ class UserRead(BaseModel):
 
     id: int
     username: str
-    email: str
+    email: str | None  # null for guests
     created_at: datetime
+    is_guest: bool
+    guest_room_code: str | None  # the only room a guest can use; null for registered users
 
 
 class RoomCreate(BaseModel):

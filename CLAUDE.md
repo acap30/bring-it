@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is done: rooms can be created, joined by code or link, and left, with host transfer and a player limit. M3b (guests) is next.
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is done: rooms can be created, joined by code or link, and left, with host transfer and a player limit. M3b (guests) is in progress: the guest user model exists, but there is no way to join as a guest yet.
 
 ### Frontend
 

@@ -4,12 +4,16 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.rooms import NewRoom, Room
-from app.domain.users import NewUser, RefreshToken, User
+from app.domain.users import NewGuest, NewUser, RefreshToken, User
 
 
 class UserRepository(Protocol):
     def add(self, user: NewUser) -> User:
         """Persist a user. Raises ConflictError if username or email is taken."""
+        ...
+
+    def add_guest(self, guest: NewGuest) -> User:
+        """Persist a guest of an existing room. Raises ConflictError if the username is taken."""
         ...
 
     def get_by_id(self, user_id: int) -> User | None: ...

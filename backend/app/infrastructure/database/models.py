@@ -4,11 +4,13 @@ from sqlalchemy import (
     CHAR,
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,12 +30,27 @@ def utcnow_naive() -> datetime:
 
 class UserModel(Base):
     __tablename__ = "users"
-    __table_args__ = MYSQL_TABLE_ARGS
+    # A guest has a room and no credentials; a registered user has credentials and no room.
+    __table_args__ = (
+        CheckConstraint(
+            "(is_guest AND guest_room_id IS NOT NULL"
+            " AND email IS NULL AND password_hash IS NULL)"
+            " OR (NOT is_guest AND guest_room_id IS NULL"
+            " AND email IS NOT NULL AND password_hash IS NOT NULL)",
+            name="guest_fields",
+        ),
+        MYSQL_TABLE_ARGS,
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(32), unique=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # use_alter: rooms.host_id references users, so the two tables form a cycle.
+    guest_room_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("rooms.id", use_alter=True), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
 
 

@@ -5,12 +5,13 @@ from datetime import UTC, datetime
 
 from app.domain.errors import ConflictError
 from app.domain.rooms import NewRoom, Room, RoomPlayer, RoomStatus
-from app.domain.users import NewUser, RefreshToken, User
+from app.domain.users import NewGuest, NewUser, RefreshToken, User
 
 
 class FakeUserRepository:
-    def __init__(self) -> None:
+    def __init__(self, rooms: "FakeRoomRepository") -> None:
         self.users: dict[int, User] = {}
+        self._rooms = rooms
 
     def add(self, user: NewUser) -> User:
         # Like the unique indexes under a case-insensitive collation.
@@ -26,6 +27,22 @@ class FakeUserRepository:
         self.users[stored.id] = stored
         return stored
 
+    def add_guest(self, guest: NewGuest) -> User:
+        if self.get_by_username(guest.username):
+            raise ConflictError("Username or email is already registered.")
+        stored = User(
+            id=len(self.users) + 1,
+            username=guest.username,
+            email=None,
+            password_hash=None,
+            created_at=datetime.now(UTC),
+            is_guest=True,
+            guest_room_id=guest.guest_room_id,
+            guest_room_code=self._rooms.by_id(guest.guest_room_id).code,
+        )
+        self.users[stored.id] = stored
+        return stored
+
     def get_by_id(self, user_id: int) -> User | None:
         return self.users.get(user_id)
 
@@ -35,7 +52,9 @@ class FakeUserRepository:
         )
 
     def get_by_email(self, email: str) -> User | None:
-        return next((u for u in self.users.values() if u.email.lower() == email.lower()), None)
+        return next(
+            (u for u in self.users.values() if u.email and u.email.lower() == email.lower()), None
+        )
 
 
 class FakeRefreshTokenRepository:
@@ -99,27 +118,27 @@ class FakeRoomRepository:
         return self.rooms.get(code)
 
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
-        room = self._by_id(room_id)
+        room = self.by_id(room_id)
         player = RoomPlayer(user_id, display_name, is_host=False, joined_at=datetime.now(UTC))
         self.rooms[room.code] = replace(room, players=(*room.players, player))
 
     def deactivate_player(self, room_id: int, user_id: int) -> None:
-        room = self._by_id(room_id)
+        room = self.by_id(room_id)
         remaining = tuple(p for p in room.players if p.user_id != user_id)
         self.rooms[room.code] = replace(room, players=remaining)
 
     def set_host(self, room_id: int, user_id: int) -> None:
-        room = self._by_id(room_id)
+        room = self.by_id(room_id)
         players = tuple(
             replace(p, is_host=True) if p.user_id == user_id else p for p in room.players
         )
         self.rooms[room.code] = replace(room, host_id=user_id, players=players)
 
     def end(self, room_id: int) -> None:
-        room = self._by_id(room_id)
+        room = self.by_id(room_id)
         self.rooms[room.code] = replace(room, status=RoomStatus.ENDED)
 
-    def _by_id(self, room_id: int) -> Room:
+    def by_id(self, room_id: int) -> Room:
         return next(room for room in self.rooms.values() if room.id == room_id)
 
 
@@ -127,9 +146,9 @@ class FakeUnitOfWork:
     """Changes apply immediately; commit() only counts calls."""
 
     def __init__(self) -> None:
-        self.users = FakeUserRepository()
-        self.refresh_tokens = FakeRefreshTokenRepository()
         self.rooms = FakeRoomRepository()
+        self.users = FakeUserRepository(self.rooms)
+        self.refresh_tokens = FakeRefreshTokenRepository()
         self.commits = 0
 
     def commit(self) -> None:

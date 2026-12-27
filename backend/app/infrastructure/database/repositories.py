@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.errors import ConflictError
 from app.domain.rooms import NewRoom, Room, RoomPlayer, RoomStatus
-from app.domain.users import NewUser, RefreshToken, User
+from app.domain.users import NewGuest, NewUser, RefreshToken, User
 from app.infrastructure.database.models import (
     RefreshTokenModel,
     RoomModel,
@@ -26,13 +26,16 @@ def _from_db(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC)
 
 
-def _user(model: UserModel) -> User:
+def _user(model: UserModel, guest_room_code: str | None) -> User:
     return User(
         id=model.id,
         username=model.username,
         email=model.email,
         password_hash=model.password_hash,
         created_at=_from_db(model.created_at),
+        is_guest=model.is_guest,
+        guest_room_id=model.guest_room_id,
+        guest_room_code=guest_room_code,
     )
 
 
@@ -72,9 +75,18 @@ class SqlAlchemyUserRepository:
         self._session = session
 
     def add(self, user: NewUser) -> User:
-        model = UserModel(
-            username=user.username, email=user.email, password_hash=user.password_hash
+        return self._insert(
+            UserModel(username=user.username, email=user.email, password_hash=user.password_hash)
         )
+
+    def add_guest(self, guest: NewGuest) -> User:
+        return self._insert(
+            UserModel(
+                username=guest.username, is_guest=True, guest_room_id=guest.guest_room_id
+            )
+        )
+
+    def _insert(self, model: UserModel) -> User:
         try:
             # Savepoint: a unique-key violation rolls back only this insert, leaving the
             # surrounding transaction usable.
@@ -82,20 +94,28 @@ class SqlAlchemyUserRepository:
                 self._session.add(model)
         except IntegrityError as exc:
             raise ConflictError("Username or email is already registered.") from exc
-        return _user(model)
+        return self._to_domain(model)
+
+    def _to_domain(self, model: UserModel) -> User:
+        room_code = None
+        if model.guest_room_id is not None:
+            room_code = self._session.scalar(
+                select(RoomModel.code).where(RoomModel.id == model.guest_room_id)
+            )
+        return _user(model, room_code)
 
     def get_by_id(self, user_id: int) -> User | None:
         model = self._session.get(UserModel, user_id)
-        return _user(model) if model else None
+        return self._to_domain(model) if model else None
 
     def get_by_username(self, username: str) -> User | None:
         # The column collation makes this comparison case-insensitive.
         model = self._session.scalar(select(UserModel).where(UserModel.username == username))
-        return _user(model) if model else None
+        return self._to_domain(model) if model else None
 
     def get_by_email(self, email: str) -> User | None:
         model = self._session.scalar(select(UserModel).where(UserModel.email == email))
-        return _user(model) if model else None
+        return self._to_domain(model) if model else None
 
 
 class SqlAlchemyRefreshTokenRepository:

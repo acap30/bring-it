@@ -7,7 +7,7 @@ from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 from app.api.dependencies import get_auth_service
 from app.application.guest_service import GuestService
@@ -51,6 +51,10 @@ def users() -> Iterator[list[User]]:
             select(RoomPlayerModel.room_id).where(RoomPlayerModel.user_id.in_(ids)).distinct()
         ).all()
         session.execute(delete(RoomPlayerModel).where(RoomPlayerModel.room_id.in_(room_ids)))
+        # A guest who is host can't be deleted while the room points to it.
+        session.execute(
+            update(RoomModel).where(RoomModel.id.in_(room_ids)).values(host_id=ids[0])
+        )
         session.execute(delete(UserModel).where(UserModel.guest_room_id.in_(room_ids)))
         session.execute(delete(RoomModel).where(RoomModel.id.in_(room_ids)))
         session.execute(delete(UserModel).where(UserModel.id.in_(ids)))
@@ -295,4 +299,33 @@ def test_simultaneous_guest_joins_fill_only_the_last_place(users: list[User]) ->
 
     assert results.count(True) == 1
     assert len(_active_players(code)) == 4
+    assert _guest_rows(code) == (1, 1, 1)
+
+
+def test_guest_becomes_host_last_and_rejoins_as_the_same_player(users: list[User]) -> None:
+    host, second = users[:2]
+    code = _create_room(host)
+    with get_session_factory()() as session:
+        uow = SqlAlchemyUnitOfWork(session)
+        auth = get_auth_service(uow)
+        pair = GuestService(uow, auth).join_room(code, "Marko")
+        guest = auth.user_from_access_token(pair.access_token)
+    _join(second, code)
+
+    def hosts() -> list[int]:
+        return [player.user_id for player in _active_players(code) if player.is_host]
+
+    _leave(host, code)
+    assert hosts() == [second.id]  # although the guest joined earlier
+    _leave(second, code)
+    assert hosts() == [guest.id]
+    _join(second, code)
+    _leave(guest, code)
+    assert hosts() == [second.id]
+
+    rejoined = _join(guest, code)
+
+    assert rejoined.host_id == second.id
+    player = next(p for p in rejoined.players if p.user_id == guest.id)
+    assert (player.display_name, player.is_guest, player.is_host) == ("Marko", True, False)
     assert _guest_rows(code) == (1, 1, 1)

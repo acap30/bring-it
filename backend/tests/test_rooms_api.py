@@ -146,3 +146,36 @@ def test_failed_guest_join_status_codes(client: TestClient) -> None:
     assert client.post(url, json={}).status_code == 422
     client.post(f"/rooms/{room['code']}/leave", headers=ana)
     assert client.post(url, json=guest).status_code == 409
+
+
+def _join_as_guest(client: TestClient, code: str) -> dict[str, str]:
+    joined = client.post(f"/rooms/{code}/join-as-guest", json={"display_name": "Marko"})
+    assert joined.status_code == 201
+    return {"Authorization": f"Bearer {joined.json()['access_token']}"}
+
+
+def test_guest_is_limited_to_its_room_and_enters_another_as_a_new_guest(
+    client: TestClient,
+) -> None:
+    ana = _auth_headers(client, "Ana")
+    own, other = (
+        client.post("/rooms", json={"name": name}, headers=ana).json()["code"]
+        for name in ("own", "other")
+    )
+    guest = _join_as_guest(client, own)
+
+    assert client.post("/rooms", json={"name": "mine"}, headers=guest).status_code == 403
+    assert client.post(f"/rooms/{other}/join", headers=guest).status_code == 403
+
+    # Joining as a guest ignores the session that comes with the request.
+    joined = client.post(
+        f"/rooms/{other}/join-as-guest", json={"display_name": "Marko"}, headers=guest
+    )
+    new_guest = {"Authorization": f"Bearer {joined.json()['access_token']}"}
+    old_me = client.get("/users/me", headers=guest).json()
+    new_me = client.get("/users/me", headers=new_guest).json()
+    assert old_me["id"] != new_me["id"]
+    assert (old_me["guest_room_code"], new_me["guest_room_code"]) == (own, other)
+    assert client.get(f"/rooms/{own}", headers=guest).status_code == 200
+    assert client.get(f"/rooms/{other}", headers=guest).status_code == 403
+    assert client.get(f"/rooms/{other}", headers=new_guest).status_code == 200

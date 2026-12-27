@@ -30,6 +30,7 @@ class RoomService:
         self._uow = uow
 
     def create_room(self, user: User, name: str) -> Room:
+        user.ensure_can_create_rooms()
         name = validate_room_name(name)
         room = self._add_with_unique_code(user, name)
         self._uow.commit()
@@ -43,6 +44,7 @@ class RoomService:
     def join_room(self, user: User, code: str) -> Room:
         """Idempotent: joining a room you are already in changes nothing."""
         room = self._lock_room(code)
+        user.ensure_can_join(room.id)
         if room.is_member(user.id):
             return room
         room.ensure_joinable()

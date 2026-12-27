@@ -86,6 +86,7 @@ class FakeRefreshTokenRepository:
 class FakeRoomRepository:
     def __init__(self) -> None:
         self.rooms: dict[str, Room] = {}
+        self._display_names: dict[tuple[int, int], str] = {}  # kept after a player leaves
         self.users: dict[int, User] = {}  # set by FakeUnitOfWork, like a join on users
 
     def add(self, room: NewRoom) -> Room:
@@ -115,6 +116,7 @@ class FakeRoomRepository:
 
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
         room = self.by_id(room_id)
+        display_name = self._display_names.setdefault((room_id, user_id), display_name)
         player = self._player(user_id, display_name, is_host=False)
         self.rooms[room.code] = replace(room, players=(*room.players, player))
 

@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.domain.errors import ValidationError
+from app.domain.errors import PermissionDeniedError, ValidationError
 
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{3,32}")
 PASSWORD_MIN_LENGTH = 8
@@ -23,6 +23,14 @@ class User:
     is_guest: bool = False
     guest_room_id: int | None = None
     guest_room_code: str | None = None
+
+    def ensure_can_create_rooms(self) -> None:
+        if self.is_guest:
+            raise PermissionDeniedError("Guests can't create rooms.")
+
+    def ensure_can_join(self, room_id: int) -> None:
+        if self.is_guest and self.guest_room_id != room_id:
+            raise PermissionDeniedError("Guests can only join their own room.")
 
 
 @dataclass(frozen=True)

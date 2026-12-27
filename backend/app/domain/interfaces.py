@@ -52,7 +52,8 @@ class RoomRepository(Protocol):
     # The caller must hold the lock from get_by_code_for_update for the methods below.
 
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
-        """Add a player who isn't the host, or bring back one who left."""
+        """Add a player who isn't the host, or bring back one who left. A returning player
+        keeps the display name they first joined with."""
         ...
 
     def deactivate_player(self, room_id: int, user_id: int) -> None:

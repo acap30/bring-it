@@ -199,9 +199,10 @@ class SqlAlchemyRoomRepository:
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
         player = self._session.scalar(select(RoomPlayerModel).where(*_is_player(room_id, user_id)))
         if player is None:
-            player = RoomPlayerModel(room_id=room_id, user_id=user_id)
+            player = RoomPlayerModel(
+                room_id=room_id, user_id=user_id, display_name=display_name
+            )
             self._session.add(player)
-        player.display_name = display_name
         player.is_host = False
         player.is_active = True
         player.joined_at = utcnow_naive()

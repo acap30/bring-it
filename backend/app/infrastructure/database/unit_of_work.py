@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.infrastructure.database.repositories import (
     SqlAlchemyRefreshTokenRepository,
+    SqlAlchemyRoomRepository,
     SqlAlchemyUserRepository,
 )
 
@@ -14,6 +15,7 @@ class SqlAlchemyUnitOfWork:
         self._session = session
         self.users = SqlAlchemyUserRepository(session)
         self.refresh_tokens = SqlAlchemyRefreshTokenRepository(session)
+        self.rooms = SqlAlchemyRoomRepository(session)
 
     def commit(self) -> None:
         self._session.commit()

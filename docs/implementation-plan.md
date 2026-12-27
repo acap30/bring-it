@@ -101,17 +101,17 @@ Frontend tasks:
 
 Backend tasks:
 
-- [ ] Implement room creation.
-- [ ] Generate unique room codes.
-- [ ] Implement room lookup by code.
-- [ ] Implement joining a room.
-- [ ] Implement leaving a room.
-- [ ] Implement room capacity validation.
-- [ ] Implement participant management.
-- [ ] Implement host assignment.
-- [ ] Implement room lifecycle status.
-- [ ] Keep membership separate from connection status: `RoomPlayer.is_active` is false only after the player leaves, and nothing in M3 treats a missing client as a leave. Disconnect detection comes with the WebSockets in M4 (see Decisions).
-- [ ] Add room-related backend tests.
+- [x] Implement room creation.
+- [x] Generate unique room codes.
+- [x] Implement room lookup by code.
+- [x] Implement joining a room.
+- [x] Implement leaving a room.
+- [x] Implement room capacity validation.
+- [x] Implement participant management.
+- [x] Implement host assignment.
+- [x] Implement room lifecycle status.
+- [x] Keep membership separate from connection status: `RoomPlayer.is_active` is false only after the player leaves, and nothing in M3 treats a missing client as a leave. Disconnect detection comes with the WebSockets in M4 (see Decisions).
+- [x] Add room-related backend tests.
 
 Frontend tasks:
 
@@ -138,12 +138,14 @@ Frontend tasks:
 - **Creating a room** requires login. The "Create room" button sends logged-out users to login, then back to the open form.
 - **Entering a room:** members go straight in. Anyone else gets a choice screen, both from a shared link and from a code typed on the home page: log in, or enter as the current user or with another account. After logging in or registering there, the user enters without being asked again. "Enter as guest" is shown but disabled until M3b.
 - **Participant list:** correct after a reload, without polling. Live updates come with the WebSockets.
-- **Room API (proposed, to be confirmed with the backend).** The frontend uses a fake with this contract until the endpoints exist:
-  - `POST /rooms` with `{name}` returns the room. The name is 1–50 characters after trimming.
+- **Host and lifecycle:** when the host leaves, the active player who joined earliest becomes host. Rejoining counts as a new join: the player goes to the back of the order and doesn't get the host role back. When the last player leaves, the room ends for good and can't be joined again.
+- **Capacity under simultaneous joins:** join and leave lock the room row before reading its players. The engine uses `READ COMMITTED`, because under MySQL's default isolation a request that waited for the lock would still count players from before it.
+- **Room API.** All four endpoints are implemented. The frontend uses a fake with this contract until it is connected to the backend:
+  - `POST /rooms` with `{name}` returns the room (201). The name is 1–50 characters after trimming. `max_players` is always 4 for now and can't be set in the request.
   - `GET /rooms/{code}` returns the room to active members only; 403 for anyone else, 404 if it doesn't exist.
   - `POST /rooms/{code}/join` returns the room; 404 if it doesn't exist, 409 if it is full or unavailable. Joining again as a member returns the room and changes nothing.
-  - `POST /rooms/{code}/leave` returns 204.
-  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are uppercase.
+  - `POST /rooms/{code}/leave` returns 204; 403 if the user isn't an active member, 404 if the room doesn't exist.
+  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are 6 uppercase characters without 0/O and 1/I, and lookups ignore case.
 
 ### M3b – Guest Participation
 

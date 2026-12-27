@@ -36,3 +36,24 @@ class UserRead(BaseModel):
     username: str
     email: str
     created_at: datetime
+
+
+class RoomCreate(BaseModel):
+    name: str
+
+
+class RoomPlayerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: int
+    display_name: str
+    is_host: bool
+
+
+class RoomRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    max_players: int
+    players: list[RoomPlayerRead]

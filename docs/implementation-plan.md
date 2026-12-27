@@ -138,14 +138,14 @@ Frontend tasks:
 - **Creating a room** requires login. The "Create room" button sends logged-out users to login, then back to the open form.
 - **Entering a room:** members go straight in. Anyone else gets a choice screen, both from a shared link and from a code typed on the home page: log in, or enter as the current user or with another account. After logging in or registering there, the user enters without being asked again. "Enter as guest" is shown but disabled until M3b.
 - **Participant list:** correct after a reload, without polling. Live updates come with the WebSockets.
-- **Host and lifecycle:** when the host leaves, the active player who joined earliest becomes host. Rejoining counts as a new join: the player goes to the back of the order and doesn't get the host role back. When the last player leaves, the room ends for good and can't be joined again.
+- **Host and lifecycle:** when the host leaves, the registered user who joined earliest becomes host, or the earliest guest if only guests are left (guests: M3b). Rejoining counts as a new join: the player goes to the back of the order and doesn't get the host role back. When the last player leaves, the room ends for good and can't be joined again.
 - **Capacity under simultaneous joins:** join and leave lock the room row before reading its players. The engine uses `READ COMMITTED`, because under MySQL's default isolation a request that waited for the lock would still count players from before it.
 - **Room API:**
   - `POST /rooms` with `{name}` returns the room (201). The name is 1–50 characters after trimming. `max_players` is always 4 for now and can't be set in the request.
   - `GET /rooms/{code}` returns the room to active members only; 403 for anyone else, 404 if it doesn't exist.
   - `POST /rooms/{code}/join` returns the room; 404 if it doesn't exist, 409 if it is full or unavailable. Joining again as a member returns the room and changes nothing.
   - `POST /rooms/{code}/leave` returns 204; 403 if the user isn't an active member, 404 if the room doesn't exist.
-  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, display_name, is_host}`. Codes are 6 uppercase characters without 0/O and 1/I, and lookups ignore case.
+  - A room is `{code, name, max_players, players}`, where `players` lists active players as `{user_id, username, display_name, is_guest, is_host}`. Codes are 6 uppercase characters without 0/O and 1/I, and lookups ignore case.
 
 ### M3b – Guest Participation
 
@@ -153,13 +153,13 @@ Frontend tasks:
 
 Backend tasks:
 
-- [ ] Alembic migration on `users`: add an `is_guest` flag and a `guest_room_id` FK to `rooms` (set only for guests); make `email` and `password_hash` nullable for guests.
-- [ ] "Join room as guest" endpoint: takes a room code and a display name. In one transaction it checks the room can be joined (exists, open, not full), creates a guest user bound to that room with a generated unique username, joins the room and returns access + refresh tokens. If the room can't be joined, no guest is created.
-- [ ] Restrict guests to their room: reject room creation by guests and joining any room other than `guest_room_id` (`PermissionDeniedError` → 403). Expose `is_guest` and the guest's room on the current user.
-- [ ] Rejoin: a guest who left can rejoin its own room as the same guest; the `RoomPlayer` is reactivated (capacity is checked again; the host role is not given back).
-- [ ] Delete a room's guest users, and with them their refresh tokens, in the same transaction that ends the room.
-- [ ] Reject guest accounts at `/auth/login`.
-- [ ] Add backend tests: guest join with no guest left behind on failure, guest refused room creation and other rooms, leave and rejoin as the same guest, a guest inheriting the host role, guests deleted when the room ends (their tokens then return 401).
+- [x] Alembic migration on `users`: add an `is_guest` flag and a `guest_room_id` FK to `rooms` (set only for guests); make `email` and `password_hash` nullable for guests.
+- [x] "Join room as guest" endpoint: takes a room code and a display name. In one transaction it checks the room can be joined (exists, open, not full), creates a guest user bound to that room with a generated unique username, joins the room and returns access + refresh tokens. If the room can't be joined, no guest is created.
+- [x] Restrict guests to their room: reject room creation by guests and joining any room other than `guest_room_id` (`PermissionDeniedError` → 403). `is_guest` and the guest's room code are already exposed on the current user.
+- [x] Rejoin: a guest who left can rejoin its own room as the same guest; the `RoomPlayer` is reactivated (capacity is checked again; the host role is not given back).
+- [x] Revoke the refresh tokens of a room's guests in the same transaction that ends the room, and reject access tokens of guests whose room has ended (401). Guest rows are kept.
+- [x] Reject guest accounts at `/auth/login`.
+- [x] Add backend tests: guest join with no guest left behind on failure, guest refused room creation and other rooms, leave and rejoin as the same guest, a guest inheriting the host role, guests losing access when the room ends (their tokens return 401, their rows and history stay).
 
 Frontend tasks:
 
@@ -169,7 +169,7 @@ Frontend tasks:
 - [ ] Enable "Enter as guest" on the room page's choice screen. A guest whose session belongs to this room rejoins right away as the same guest. Anyone else joins as a new guest.
 - [ ] Guest display name prompt on the room page: a visitor who enters as a new guest must enter a display name (validation mirrors the backend) before entering the room. Submitting it calls "join room as guest"; the room isn't shown until that succeeds. A new guest session replaces any previous one, so the browser holds one guest session at a time.
 - [ ] Keep the guest session through `useAuth()` / `src/lib/api.ts`, stored the same way as a registered session, together with the guest's room.
-- [ ] Clear the guest session in the frontend when the backend reports that the guest no longer exists (room ended).
+- [ ] Clear the guest session in the frontend when the backend rejects it (401: the room ended or the refresh token expired).
 - [ ] Mark guests in the UI (header badge, participant list).
 
 **Completion criteria:**
@@ -178,21 +178,24 @@ Frontend tasks:
 - A visitor without an account can join a room by code after entering a display name on the room page.
 - A guest can leave and rejoin its room as the same guest, and enters any other room as a new guest.
 - Guests can't create rooms or join other rooms; the backend enforces this.
-- A guest can become host when the host role is transferred.
-- When a room ends, its guests no longer exist and their tokens stop working.
+- A guest can become host when the host leaves and no registered user is left in the room.
+- When a room ends, its guests' tokens stop working. The room's history still shows them.
 - Guests can't log in with a password.
 
 **Decisions:**
 
-- **Guests** are `users` rows with `is_guest = true`, no email and no password, bound to one room through `guest_room_id`. They get the same JWT access and refresh tokens, so `CurrentUser`, membership and host checks need little guest-specific code.
-- **Room-scoped lifetime:** a guest exists only within its room. The guest is deleted in the same transaction that ends the room, and its refresh tokens cascade with it. Access tokens stop working at once, because `user_from_access_token` returns 401 for a missing user. So no separate cleanup of guest rows is needed.
-- **Leaving:** an explicit leave only marks the guest's `RoomPlayer` inactive (and transfers the host role if the guest held it). The guest row stays until the room ends. That way chat, activity and score history stay intact, and the guest can rejoin. Disconnects never delete a guest.
+- **Guests** are `users` rows with `is_guest = true`, no email and no password, bound to one room through `guest_room_id`. They get the same JWT access and refresh tokens, so `CurrentUser`, membership and host checks need little guest-specific code. A CHECK constraint on `users` enforces which fields a guest and a registered user have.
+- **Current user:** `GET /users/me` returns `is_guest` and `guest_room_code` (null for registered users), and `email` is null for guests. It returns the code and not the room id, because the room API and the frontend routes only use codes.
+- **Joining as a guest:** `POST /rooms/{code}/join-as-guest` with `{display_name}` needs no login and returns the same token pair as login (201); 404 if the room doesn't exist, 409 if it is full or unavailable, 422 if the name is invalid. It ignores any `Authorization` header and always creates a new guest.
+- **Players in room responses** also carry `username` and `is_guest`, for registered users and guests alike, so the UI can mark guests.
+- **Room-scoped lifetime:** a guest can act only within its room, and only until the room ends. The transaction that ends the room revokes its guests' refresh tokens, and `user_from_access_token` returns 401 for a guest whose room has ended, so access tokens stop working at once. `/auth/refresh` makes the same check, because a refresh running while the room ends could otherwise store a new token just after the revocation. Guest rows and their `RoomPlayer` rows are never deleted: `rooms.host_id` and the room's history refer to them.
+- **Leaving:** an explicit leave only marks the guest's `RoomPlayer` inactive (and transfers the host role if the guest held it). That way chat, activity and score history stay intact, and the guest can rejoin with the display name they first joined with. Disconnects never delete a guest.
 - **One guest session per browser:** joining another room as a guest replaces the stored session. If the guest then goes back to the first room, they join it as a new guest. The old guest stays inactive there until the room ends. This keeps the single-session storage and refresh lock in `src/lib/api.ts` unchanged.
-- **Guest scope:** guests can't create rooms, which avoids unlimited anonymous room creation. A guest can inherit the host role through normal host transfer, so a room never has to close just because only guests remain.
+- **Guest scope:** guests can't create rooms, which avoids unlimited anonymous room creation, and can only join their own room; both return 403. Host transfer prefers registered users, even over guests who joined earlier. A guest becomes host only when no registered user is left, so a room never has to close just because only guests remain. A guest who is host keeps the role until they leave, even if a registered user joins.
 - **Routes:** `/` and the room page are already public (see M3 decisions). A guest is created only when a display name is submitted and the room can be joined, so just browsing or a failed join creates no guest rows.
-- **Guest names:** the guest enters a display name on the room page (same character rules as usernames). The backend generates a unique username (e.g. `guest_<random>`), and the display name goes in `RoomPlayer.display_name`. For registered users, the display name is their username.
+- **Guest names:** the guest enters a display name on the room page (same character rules as usernames). The backend generates a unique username (`guest_` + 8 hex characters), and the display name goes in `RoomPlayer.display_name`. Display names may repeat within a room; `username` is what tells players apart. For registered users, the display name is their username.
 - **Session lifetime:** the room's lifetime, capped by the refresh token's 24 h expiry. A guest can't log back in. After the token expires, the visitor comes back as a new guest.
-- **Not done yet:** a guest can't be converted into a registered account.
+- **Not done yet:** a guest can't be converted into a registered account. Joining as a guest has no rate limiting, so repeated join and leave calls can pile up guest rows.
 
 ### M4 – Room Settings & Document Locking
 

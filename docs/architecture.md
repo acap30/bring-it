@@ -284,7 +284,7 @@ Potential fields:
 - `email` (null for guests)
 - `password_hash` (null for guests)
 - `is_guest`
-- `guest_room_id` (set only for guests; the guest is deleted when that room ends)
+- `guest_room_id` (set only for guests; the guest loses access when that room ends, but the row is kept)
 - `created_at`
 
 ### RefreshToken
@@ -637,7 +637,7 @@ The backend must:
 - Clients send `Authorization: Bearer <access_token>`. The `get_current_user` dependency (`CurrentUser`) checks the token and loads the user, so protected routes declare it as a parameter. WebSocket connections will authenticate with the same access token.
 - `POST /auth/refresh` rotates the refresh token: the old one is revoked and the new one keeps the original expiry. If a rotated-out token is presented again, all of that user's refresh tokens are revoked.
 - `POST /auth/logout` revokes the refresh token. The access token stays valid until it expires.
-- Guests (M3b) get the same token pair from a "join room as guest" endpoint, which creates a guest bound to that room. Guests can't use `/auth/login`. When the room ends, its guests are deleted, so their refresh tokens are removed and their access tokens return 401.
+- Guests (M3b) get the same token pair from `POST /rooms/{code}/join-as-guest`, which needs no login and creates a guest bound to that room. Guests can't use `/auth/login`. When the room ends, its guests' refresh tokens are revoked and their access tokens return 401. The guest rows are kept, so the room's history stays intact.
 - Application services raise domain errors, and the API maps them to HTTP status codes: 401 authentication, 403 permission, 404 not found, 409 conflict, 422 validation.
 
 ### 11.2 Auth API Notes for Clients

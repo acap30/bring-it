@@ -16,6 +16,7 @@ from app.domain.users import (
 
 INVALID_CREDENTIALS = "Invalid username or password."
 INVALID_REFRESH_TOKEN = "Invalid or expired refresh token."
+ROOM_ENDED = "This room has ended."
 
 
 @dataclass(frozen=True)
@@ -69,17 +70,24 @@ class AuthService:
 
     def login(self, username: str, password: str) -> TokenPair:
         user = self._uow.users.get_by_username(username)
-        if user is None:
-            # Hashing costs the same as verifying, so an unknown username takes as long
-            # as a wrong password and response timing does not reveal which names exist.
+        if user is None or user.password_hash is None:
+            # Unknown username, or a guest: guests have no password and can't log in.
+            # Hashing costs the same as verifying, so both take as long as a wrong
+            # password and response timing does not reveal which names exist.
             self._hasher.hash(password)
             raise AuthenticationError(INVALID_CREDENTIALS)
         if not self._hasher.verify(user.password_hash, password):
             raise AuthenticationError(INVALID_CREDENTIALS)
 
-        pair = self._issue_tokens(user.id, refresh_expires_at=_utcnow() + self._refresh_token_ttl)
+        pair = self.start_session(user.id)
         self._uow.commit()
         return pair
+
+    def start_session(self, user_id: int) -> TokenPair:
+        """Issue tokens for a new session. The caller commits."""
+        return self._issue_tokens(
+            user_id, refresh_expires_at=_utcnow() + self._refresh_token_ttl
+        )
 
     def refresh(self, raw_token: str) -> TokenPair:
         now = _utcnow()
@@ -92,6 +100,9 @@ class AuthService:
             self._uow.refresh_tokens.revoke_all_for_user(token.user_id, at=now)
             self._uow.commit()
             raise AuthenticationError(INVALID_REFRESH_TOKEN)
+        # Ending a room revokes its guests' tokens, but a refresh running at that moment can
+        # still store a new one. Checking here makes that token useless.
+        self._active_user(token.user_id)
 
         assert token.id is not None
         self._uow.refresh_tokens.revoke(token.id, at=now)
@@ -110,10 +121,15 @@ class AuthService:
         self._uow.commit()
 
     def user_from_access_token(self, access_token: str) -> User:
-        user_id = self._access_tokens.decode(access_token)
+        return self._active_user(self._access_tokens.decode(access_token))
+
+    def _active_user(self, user_id: int) -> User:
+        """The user, unless they are a guest whose room has ended."""
         user = self._uow.users.get_by_id(user_id)
         if user is None:
             raise AuthenticationError("User no longer exists.")
+        if user.guest_room_ended:
+            raise AuthenticationError(ROOM_ENDED)
         return user
 
     def _issue_tokens(self, user_id: int, refresh_expires_at: datetime) -> TokenPair:

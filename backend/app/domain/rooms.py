@@ -19,7 +19,9 @@ class RoomStatus(StrEnum):
 @dataclass(frozen=True)
 class RoomPlayer:
     user_id: int
+    username: str
     display_name: str
+    is_guest: bool
     is_host: bool
     joined_at: datetime
 
@@ -51,10 +53,12 @@ class Room:
 
     def next_host(self, leaving_user_id: int) -> RoomPlayer | None:
         """Who is host once this player has left: the current host if they stay, otherwise
-        whoever joined earliest. None if nobody is left."""
+        the registered user who joined earliest, or the earliest guest if only guests are
+        left. None if nobody is left."""
         remaining = [player for player in self.players if player.user_id != leaving_user_id]
         current = next((player for player in remaining if player.is_host), None)
-        return current or next(iter(remaining), None)
+        # min() returns the first match, and players are in the order they joined.
+        return current or min(remaining, key=lambda player: player.is_guest, default=None)
 
 
 @dataclass(frozen=True)

@@ -4,12 +4,16 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.rooms import NewRoom, Room
-from app.domain.users import NewUser, RefreshToken, User
+from app.domain.users import NewGuest, NewUser, RefreshToken, User
 
 
 class UserRepository(Protocol):
     def add(self, user: NewUser) -> User:
         """Persist a user. Raises ConflictError if username or email is taken."""
+        ...
+
+    def add_guest(self, guest: NewGuest) -> User:
+        """Persist a guest of an existing room. Raises ConflictError if the username is taken."""
         ...
 
     def get_by_id(self, user_id: int) -> User | None: ...
@@ -32,6 +36,10 @@ class RefreshTokenRepository(Protocol):
 
     def revoke_all_for_user(self, user_id: int, at: datetime) -> None: ...
 
+    def revoke_all_for_room_guests(self, room_id: int, at: datetime) -> None:
+        """Revoke the tokens of every guest of the room, including guests who have left."""
+        ...
+
 
 class RoomRepository(Protocol):
     def add(self, room: NewRoom) -> Room:
@@ -48,7 +56,8 @@ class RoomRepository(Protocol):
     # The caller must hold the lock from get_by_code_for_update for the methods below.
 
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
-        """Add a player who isn't the host, or bring back one who left."""
+        """Add a player who isn't the host, or bring back one who left. A returning player
+        keeps the display name they first joined with."""
         ...
 
     def deactivate_player(self, room_id: int, user_id: int) -> None:

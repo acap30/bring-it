@@ -45,9 +45,9 @@ A guest joins a single room without registering by entering a display name. With
 - Use video communication and text chat.
 - View game activity and scores.
 - Leave and rejoin the room as the same guest.
-- Inherit the host role.
+- Inherit the host role when no registered user is left in the room.
 
-A guest cannot create rooms or join other rooms, and stops existing when the room ends.
+A guest cannot create rooms or join other rooms, and loses access when the room ends. The room's history still shows the guest.
 
 ### 3.3 Room Host
 

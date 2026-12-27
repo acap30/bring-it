@@ -11,7 +11,7 @@ from app.domain.errors import (
     ValidationError,
 )
 from app.domain.rooms import ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, Room, RoomStatus
-from app.domain.users import NewUser, User
+from app.domain.users import NewGuest, NewUser, User
 from tests.fakes import FakeUnitOfWork
 
 
@@ -210,3 +210,90 @@ def test_rooms_are_independent(rooms: RoomService, ana: User, bob: User) -> None
 
     assert _players(rooms.get_room(bob, first)) == [("Bob", True)]
     assert _players(rooms.get_room(bob, second)) == [("Ana", True), ("Bob", False)]
+
+
+# --- guests ------------------------------------------------------------------------
+
+
+def _add_guest(uow: FakeUnitOfWork, code: str, name: str) -> User:
+    """A guest in the room, as GuestService creates it."""
+    room = uow.rooms.rooms[code]
+    guest = uow.users.add_guest(NewGuest(f"guest_{name}", room.id))
+    uow.rooms.activate_player(room.id, guest.id, display_name=name)
+    return guest
+
+
+def test_guest_cannot_create_a_room(rooms: RoomService, uow: FakeUnitOfWork, ana: User) -> None:
+    code = rooms.create_room(ana, "Friday game").code
+    guest = _add_guest(uow, code, "Marko")
+
+    with pytest.raises(PermissionDeniedError):
+        rooms.create_room(guest, "my own")
+
+    assert list(uow.rooms.rooms) == [code]
+
+
+def test_guest_cannot_use_another_room(
+    rooms: RoomService, uow: FakeUnitOfWork, ana: User
+) -> None:
+    guest = _add_guest(uow, rooms.create_room(ana, "own").code, "Marko")
+    other, full, ended = (rooms.create_room(ana, name).code for name in ("a", "b", "c"))
+    for user in _add_users(uow, 3):
+        rooms.join_room(user, full)
+    rooms.leave_room(ana, ended)
+    before = dict(uow.rooms.rooms)
+
+    for code in (other, full, ended):
+        for action in (rooms.join_room, rooms.get_room, rooms.leave_room):
+            with pytest.raises(PermissionDeniedError):
+                action(guest, code)
+
+    assert uow.rooms.rooms == before
+
+
+def test_guest_rejoins_as_the_same_player_if_there_is_room(
+    rooms: RoomService, uow: FakeUnitOfWork, ana: User
+) -> None:
+    code = rooms.create_room(ana, "Friday game").code
+    guest = _add_guest(uow, code, "Marko")
+    others = _add_users(uow, 3)
+
+    rooms.leave_room(guest, code)
+    for user in others:
+        rooms.join_room(user, code)
+    with pytest.raises(ConflictError, match="full"):
+        rooms.join_room(guest, code)
+    rooms.leave_room(others[0], code)
+
+    player = rooms.join_room(guest, code).players[-1]
+    assert (player.user_id, player.display_name, player.is_guest) == (guest.id, "Marko", True)
+
+
+def test_host_role_goes_to_registered_users_before_guests(
+    rooms: RoomService, uow: FakeUnitOfWork, ana: User, bob: User
+) -> None:
+    code = rooms.create_room(ana, "Friday game").code
+    marko = _add_guest(uow, code, "Marko")
+    _add_guest(uow, code, "Iva")
+    rooms.join_room(bob, code)
+
+    rooms.leave_room(ana, code)
+    assert _players(rooms.get_room(bob, code)) == [("Marko", False), ("Iva", False), ("Bob", True)]
+
+    rooms.leave_room(bob, code)
+    room = rooms.get_room(marko, code)
+    assert _players(room) == [("Marko", True), ("Iva", False)]
+    assert room.host_id == marko.id
+
+
+def test_guest_host_keeps_the_role_until_leaving(
+    rooms: RoomService, uow: FakeUnitOfWork, ana: User, bob: User
+) -> None:
+    code = rooms.create_room(ana, "Friday game").code
+    marko = _add_guest(uow, code, "Marko")
+    rooms.leave_room(ana, code)
+
+    assert _players(rooms.join_room(bob, code)) == [("Marko", True), ("Bob", False)]
+
+    rooms.leave_room(marko, code)
+    assert _players(rooms.join_room(marko, code)) == [("Bob", True), ("Marko", False)]

@@ -5,6 +5,8 @@ import pytest
 
 from app.application.auth_service import AuthService, hash_refresh_token
 from app.domain.errors import AuthenticationError, ConflictError, ValidationError
+from app.domain.rooms import NewRoom
+from app.domain.users import NewGuest
 from app.infrastructure.security import Argon2PasswordHasher, JwtAccessTokenCodec
 from tests.fakes import FakeUnitOfWork
 
@@ -84,6 +86,18 @@ def test_login_failures_are_indistinguishable(
 ) -> None:
     with pytest.raises(AuthenticationError, match="Invalid username or password"):
         auth.login(username, password)
+
+
+@pytest.mark.usefixtures("registered")
+@pytest.mark.parametrize("password", ["", PASSWORD])
+def test_guest_cannot_log_in(auth: AuthService, uow: FakeUnitOfWork, password: str) -> None:
+    room = uow.rooms.add(NewRoom("ABC234", "room", host_id=1, host_display_name="Ana"))
+    guest = uow.users.add_guest(NewGuest("guest_1", room.id))
+
+    with pytest.raises(AuthenticationError, match="Invalid username or password"):
+        auth.login(guest.username, password)
+
+    assert uow.refresh_tokens.active_for_user(guest.id) == []
 
 
 @pytest.mark.usefixtures("registered")

@@ -2,7 +2,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.dependencies import get_uow
+from app.api.dependencies import get_auth_service, get_uow
+from app.domain.rooms import NewRoom
+from app.domain.users import NewGuest
 from tests.fakes import FakeUnitOfWork
 
 REGISTER = {"username": "Ana", "email": "ana@example.com", "password": "correct-horse-1"}
@@ -66,7 +68,24 @@ def test_me_with_token_from_login(client: TestClient) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["username"] == "Ana"
+    body = response.json()
+    assert body["username"] == "Ana"
+    assert body["is_guest"] is False and body["guest_room_code"] is None
+
+
+def test_me_as_guest_shows_the_guests_room(client: TestClient, fake_uow: FakeUnitOfWork) -> None:
+    _login(client)
+    room = fake_uow.rooms.add(NewRoom("ABC234", "room", host_id=1, host_display_name="Ana"))
+    guest = fake_uow.users.add_guest(NewGuest("guest_1", room.id))
+    token = get_auth_service(fake_uow)._access_tokens.issue(guest.id)
+
+    response = client.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["is_guest"] is True
+    assert body["guest_room_code"] == "ABC234"
+    assert body["email"] is None
 
 
 def test_refresh_token_is_not_accepted_as_access_token(client: TestClient) -> None:

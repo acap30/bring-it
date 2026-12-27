@@ -34,19 +34,27 @@ class UserRead(BaseModel):
 
     id: int
     username: str
-    email: str
+    email: str | None  # null for guests
     created_at: datetime
+    is_guest: bool
+    guest_room_code: str | None  # the only room a guest can use; null for registered users
 
 
 class RoomCreate(BaseModel):
     name: str
 
 
+class GuestJoin(BaseModel):
+    display_name: str
+
+
 class RoomPlayerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     user_id: int
+    username: str
     display_name: str
+    is_guest: bool
     is_host: bool
 
 

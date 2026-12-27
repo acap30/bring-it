@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.application.auth_service import AuthService
+from app.application.guest_service import GuestService
 from app.application.room_service import RoomService
 from app.core.config import get_settings
 from app.domain.errors import AuthenticationError
@@ -43,6 +44,16 @@ def get_room_service(uow: Annotated[UnitOfWork, Depends(get_uow)]) -> RoomServic
 
 
 RoomServiceDep = Annotated[RoomService, Depends(get_room_service)]
+
+
+def get_guest_service(
+    uow: Annotated[UnitOfWork, Depends(get_uow)], auth: AuthServiceDep
+) -> GuestService:
+    # FastAPI resolves get_uow once per request, so `auth` holds this same unit of work.
+    return GuestService(uow, auth)
+
+
+GuestServiceDep = Annotated[GuestService, Depends(get_guest_service)]
 
 
 def get_current_user(

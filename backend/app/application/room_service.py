@@ -1,4 +1,5 @@
 import secrets
+from datetime import UTC, datetime
 
 from app.domain.errors import ConflictError, NotFoundError
 from app.domain.interfaces import UnitOfWork
@@ -60,6 +61,7 @@ class RoomService:
         next_host = room.next_host(leaving_user_id=user.id)
         if next_host is None:
             self._uow.rooms.end(room.id)
+            self._uow.refresh_tokens.revoke_all_for_room_guests(room.id, at=datetime.now(UTC))
         elif not next_host.is_host:
             self._uow.rooms.set_host(room.id, next_host.user_id)
         self._uow.commit()

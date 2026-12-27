@@ -179,3 +179,20 @@ def test_guest_is_limited_to_its_room_and_enters_another_as_a_new_guest(
     assert client.get(f"/rooms/{own}", headers=guest).status_code == 200
     assert client.get(f"/rooms/{other}", headers=guest).status_code == 403
     assert client.get(f"/rooms/{other}", headers=new_guest).status_code == 200
+
+
+def test_guest_tokens_return_401_after_the_room_ends(client: TestClient) -> None:
+    ana = _auth_headers(client, "Ana")
+    code = client.post("/rooms", json={"name": "Friday game"}, headers=ana).json()["code"]
+    pair = client.post(f"/rooms/{code}/join-as-guest", json={"display_name": "Marko"}).json()
+    guest = {"Authorization": f"Bearer {pair['access_token']}"}
+    client.post(f"/rooms/{code}/leave", headers=ana)
+    assert client.get("/users/me", headers=guest).status_code == 200
+
+    assert client.post(f"/rooms/{code}/leave", headers=guest).status_code == 204
+
+    assert client.get("/users/me", headers=guest).status_code == 401
+    assert client.post(f"/rooms/{code}/join", headers=guest).status_code == 401
+    refresh = client.post("/auth/refresh", json={"refresh_token": pair["refresh_token"]})
+    assert refresh.status_code == 401
+    assert client.get("/users/me", headers=ana).status_code == 200

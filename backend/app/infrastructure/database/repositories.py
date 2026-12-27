@@ -26,7 +26,7 @@ def _from_db(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC)
 
 
-def _user(model: UserModel, guest_room_code: str | None) -> User:
+def _user(model: UserModel, guest_room: RoomModel | None) -> User:
     return User(
         id=model.id,
         username=model.username,
@@ -35,7 +35,8 @@ def _user(model: UserModel, guest_room_code: str | None) -> User:
         created_at=_from_db(model.created_at),
         is_guest=model.is_guest,
         guest_room_id=model.guest_room_id,
-        guest_room_code=guest_room_code,
+        guest_room_code=guest_room.code if guest_room else None,
+        guest_room_ended=guest_room is not None and guest_room.status == RoomStatus.ENDED.value,
     )
 
 
@@ -99,12 +100,11 @@ class SqlAlchemyUserRepository:
         return self._to_domain(model)
 
     def _to_domain(self, model: UserModel) -> User:
-        room_code = None
+        room = None
         if model.guest_room_id is not None:
-            room_code = self._session.scalar(
-                select(RoomModel.code).where(RoomModel.id == model.guest_room_id)
-            )
-        return _user(model, room_code)
+            # populate_existing: the status must be current, even if the room is already loaded.
+            room = self._session.get(RoomModel, model.guest_room_id, populate_existing=True)
+        return _user(model, room)
 
     def get_by_id(self, user_id: int) -> User | None:
         model = self._session.get(UserModel, user_id)
@@ -154,6 +154,17 @@ class SqlAlchemyRefreshTokenRepository:
             update(RefreshTokenModel)
             .where(RefreshTokenModel.user_id == user_id, RefreshTokenModel.revoked_at.is_(None))
             .values(revoked_at=_to_db(at))
+        )
+
+    def revoke_all_for_room_guests(self, room_id: int, at: datetime) -> None:
+        guest_ids = select(UserModel.id).where(UserModel.guest_room_id == room_id)
+        self._session.execute(
+            update(RefreshTokenModel)
+            .where(
+                RefreshTokenModel.user_id.in_(guest_ids), RefreshTokenModel.revoked_at.is_(None)
+            )
+            .values(revoked_at=_to_db(at)),
+            execution_options={"synchronize_session": False},
         )
 
 

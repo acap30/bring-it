@@ -329,3 +329,38 @@ def test_guest_becomes_host_last_and_rejoins_as_the_same_player(users: list[User
     player = next(p for p in rejoined.players if p.user_id == guest.id)
     assert (player.display_name, player.is_guest, player.is_host) == ("Marko", True, False)
     assert _guest_rows(code) == (1, 1, 1)
+
+
+def test_ending_a_room_locks_out_its_guests_but_keeps_their_rows(
+    client: TestClient, host: User
+) -> None:
+    ending, other = _create_room(host), _create_room(host)
+    pair, other_pair = (
+        client.post(f"/rooms/{code}/join-as-guest", json={"display_name": "Marko"}).json()
+        for code in (ending, other)
+    )
+    guest = {"Authorization": f"Bearer {pair['access_token']}"}
+    _leave(host, ending)
+
+    assert client.post(f"/rooms/{ending}/leave", headers=guest).status_code == 204
+
+    assert client.get("/users/me", headers=guest).status_code == 401
+    refresh = client.post("/auth/refresh", json={"refresh_token": pair["refresh_token"]})
+    assert refresh.status_code == 401
+    assert _guest_rows(ending) == (1, 1, 1)
+    with get_session_factory()() as session:
+        rows = session.execute(
+            select(RoomModel.code, RoomPlayerModel.display_name, RefreshTokenModel.revoked_at)
+            .join(UserModel, UserModel.guest_room_id == RoomModel.id)
+            .join(RoomPlayerModel, RoomPlayerModel.user_id == UserModel.id)
+            .join(RefreshTokenModel, RefreshTokenModel.user_id == UserModel.id)
+            .where(RoomModel.code.in_([ending, other]))
+        ).all()
+    assert {code: (name, revoked is not None) for code, name, revoked in rows} == {
+        ending: ("Marko", True),
+        other: ("Marko", False),
+    }
+    still_valid = client.post(
+        "/auth/refresh", json={"refresh_token": other_pair["refresh_token"]}
+    )
+    assert still_valid.status_code == 200

@@ -1,4 +1,5 @@
 import re
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -11,7 +12,13 @@ from app.application.guest_service import (
     generate_guest_username,
 )
 from app.application.room_service import RoomService
-from app.domain.errors import ConflictError, DomainError, NotFoundError, ValidationError
+from app.domain.errors import (
+    AuthenticationError,
+    ConflictError,
+    DomainError,
+    NotFoundError,
+    ValidationError,
+)
 from app.domain.users import USERNAME_PATTERN, NewUser, User
 from app.infrastructure.security import Argon2PasswordHasher, JwtAccessTokenCodec
 from tests.fakes import FakeUnitOfWork
@@ -114,3 +121,47 @@ def test_taken_username_is_retried_a_limited_number_of_times(
     assert [p.username for p in uow.rooms.rooms[code].players] == ["Ana", "guest_a", "guest_b"]
     _assert_join_leaves_nothing(uow, guests, code, "Marko", ConflictError)
     assert next(names, None) is None
+
+
+def test_guests_lose_access_when_their_room_ends(
+    uow: FakeUnitOfWork, auth: AuthService, guests: GuestService, host: User, code: str
+) -> None:
+    rooms = RoomService(uow)
+    host_pair = auth.start_session(host.id)
+    elsewhere = guests.join_room(rooms.create_room(host, "other").code, "Marko")
+    pairs = [guests.join_room(code, name) for name in ("early", "last")]
+    early, last = (auth.user_from_access_token(pair.access_token) for pair in pairs)
+
+    rooms.leave_room(early, code)
+    rooms.leave_room(host, code)
+    # Having left is not enough: the room is still open, so the guest may come back.
+    assert auth.user_from_access_token(pairs[0].access_token) == early
+    pairs[0] = auth.refresh(pairs[0].refresh_token)
+
+    rooms.leave_room(last, code)
+
+    for guest, pair in zip((early, last), pairs, strict=True):
+        with pytest.raises(AuthenticationError, match="ended"):
+            auth.user_from_access_token(pair.access_token)
+        assert uow.refresh_tokens.active_for_user(guest.id) == []
+        with pytest.raises(AuthenticationError):
+            auth.refresh(pair.refresh_token)
+    for pair in (host_pair, elsewhere):
+        assert auth.user_from_access_token(pair.access_token)
+        assert auth.refresh(pair.refresh_token)
+
+
+def test_token_stored_while_the_room_was_ending_cannot_be_refreshed(
+    uow: FakeUnitOfWork, auth: AuthService, guests: GuestService, host: User, code: str
+) -> None:
+    pair = guests.join_room(code, "Marko")
+    guest = auth.user_from_access_token(pair.access_token)
+    RoomService(uow).leave_room(host, code)
+    RoomService(uow).leave_room(guest, code)
+    # As if a concurrent refresh had stored this token just after the revocation.
+    (token,) = (t for t in uow.refresh_tokens.tokens.values() if t.user_id == guest.id)
+    assert token.id is not None
+    uow.refresh_tokens.tokens[token.id] = replace(token, revoked_at=None)
+
+    with pytest.raises(AuthenticationError, match="ended"):
+        auth.refresh(pair.refresh_token)

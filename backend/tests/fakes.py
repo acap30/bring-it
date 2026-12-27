@@ -44,7 +44,14 @@ class FakeUserRepository:
         return stored
 
     def get_by_id(self, user_id: int) -> User | None:
-        return self.users.get(user_id)
+        user = self.users.get(user_id)
+        return user and self._with_room_status(user)
+
+    def _with_room_status(self, user: User) -> User:
+        if user.guest_room_id is None:
+            return user
+        room = self._rooms.by_id(user.guest_room_id)
+        return replace(user, guest_room_ended=room.status is RoomStatus.ENDED)
 
     def get_by_username(self, username: str) -> User | None:
         return next(
@@ -60,6 +67,7 @@ class FakeUserRepository:
 class FakeRefreshTokenRepository:
     def __init__(self) -> None:
         self.tokens: dict[int, RefreshToken] = {}
+        self.users: dict[int, User] = {}  # set by FakeUnitOfWork
 
     def add(self, token: RefreshToken) -> None:
         token_id = len(self.tokens) + 1
@@ -78,6 +86,11 @@ class FakeRefreshTokenRepository:
             if token.user_id == user_id:
                 assert token.id is not None
                 self.revoke(token.id, at)
+
+    def revoke_all_for_room_guests(self, room_id: int, at: datetime) -> None:
+        for user in self.users.values():
+            if user.guest_room_id == room_id:
+                self.revoke_all_for_user(user.id, at)
 
     def active_for_user(self, user_id: int) -> list[RefreshToken]:
         return [t for t in self.tokens.values() if t.user_id == user_id and not t.is_revoked]
@@ -159,6 +172,7 @@ class FakeUnitOfWork:
         self.users = FakeUserRepository(self.rooms)
         self.rooms.users = self.users.users
         self.refresh_tokens = FakeRefreshTokenRepository()
+        self.refresh_tokens.users = self.users.users
         self.commits = 0
 
     def commit(self) -> None:

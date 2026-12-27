@@ -16,6 +16,7 @@ from app.domain.users import (
 
 INVALID_CREDENTIALS = "Invalid username or password."
 INVALID_REFRESH_TOKEN = "Invalid or expired refresh token."
+ROOM_ENDED = "This room has ended."
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,9 @@ class AuthService:
             self._uow.refresh_tokens.revoke_all_for_user(token.user_id, at=now)
             self._uow.commit()
             raise AuthenticationError(INVALID_REFRESH_TOKEN)
+        # Ending a room revokes its guests' tokens, but a refresh running at that moment can
+        # still store a new one. Checking here makes that token useless.
+        self._active_user(token.user_id)
 
         assert token.id is not None
         self._uow.refresh_tokens.revoke(token.id, at=now)
@@ -117,10 +121,15 @@ class AuthService:
         self._uow.commit()
 
     def user_from_access_token(self, access_token: str) -> User:
-        user_id = self._access_tokens.decode(access_token)
+        return self._active_user(self._access_tokens.decode(access_token))
+
+    def _active_user(self, user_id: int) -> User:
+        """The user, unless they are a guest whose room has ended."""
         user = self._uow.users.get_by_id(user_id)
         if user is None:
             raise AuthenticationError("User no longer exists.")
+        if user.guest_room_ended:
+            raise AuthenticationError(ROOM_ENDED)
         return user
 
     def _issue_tokens(self, user_id: int, refresh_expires_at: datetime) -> TokenPair:

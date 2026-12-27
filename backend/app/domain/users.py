@@ -23,6 +23,7 @@ class User:
     is_guest: bool = False
     guest_room_id: int | None = None
     guest_room_code: str | None = None
+    guest_room_ended: bool = False
 
     def ensure_can_create_rooms(self) -> None:
         if self.is_guest:

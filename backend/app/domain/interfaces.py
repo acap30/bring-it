@@ -36,6 +36,10 @@ class RefreshTokenRepository(Protocol):
 
     def revoke_all_for_user(self, user_id: int, at: datetime) -> None: ...
 
+    def revoke_all_for_room_guests(self, room_id: int, at: datetime) -> None:
+        """Revoke the tokens of every guest of the room, including guests who have left."""
+        ...
+
 
 class RoomRepository(Protocol):
     def add(self, room: NewRoom) -> Room:

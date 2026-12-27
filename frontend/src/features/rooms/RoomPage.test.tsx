@@ -15,10 +15,14 @@ const LOGGED_IN_AS_MARKO: AuthContextValue = {
     username: 'marko',
     email: 'marko@example.com',
     created_at: '2026-01-01T00:00:00',
+    is_guest: false,
+    guest_room_code: null,
   },
   login: vi.fn(),
   register: vi.fn(),
+  joinAsGuest: vi.fn(),
   logout: vi.fn(),
+  checkSession: vi.fn(),
 }
 
 const ROOM: Room = {
@@ -26,8 +30,14 @@ const ROOM: Room = {
   name: 'Friday game',
   max_players: 4,
   players: [
-    { user_id: 1, display_name: 'ana', is_host: true },
-    { user_id: 2, display_name: 'marko', is_host: false },
+    { user_id: 1, username: 'ana', display_name: 'ana', is_guest: false, is_host: true },
+    {
+      user_id: 2,
+      username: 'marko',
+      display_name: 'marko',
+      is_guest: false,
+      is_host: false,
+    },
   ],
 }
 

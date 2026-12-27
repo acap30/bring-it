@@ -17,7 +17,7 @@ These docs are the source of truth. Read the relevant one before starting a mile
 
 ## Status and commands
 
-M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is done: rooms can be created, joined by code or link, and left, with host transfer and a player limit. M3b (guests) is in progress: the backend is done (joining a room as a guest, guests limited to that room, access ending with the room); the frontend is next.
+M1 is done. M2 is implemented: the backend (users, JWT auth with refresh-token rotation) and the frontend (routing, login/register, auth state). M3 is done: rooms can be created, joined by code or link, and left, with host transfer and a player limit. M3b is done: visitors can join a room as a guest without an account; a guest is limited to that room and loses access when it ends. M4 (Room Settings and locking) is next.
 
 ### Frontend
 
@@ -31,7 +31,7 @@ Run from `frontend/` (needs `frontend/.env`; copy it from `.env.example`):
 
 Tailwind CSS v4 runs through the `@tailwindcss/vite` plugin (no `tailwind.config.js`). Theme colors are defined once in `src/index.css` (`@theme`); use the tokens (`bg-primary`, `text-muted`, …) instead of raw palette colors. Typed env vars are declared in `src/vite-env.d.ts`; only `VITE_`-prefixed vars reach the browser.
 
-Backend calls go through `src/lib/api.ts` (`apiRequest`, with `auth: true` for protected endpoints); never call `fetch` directly or start a token refresh elsewhere. Auth state comes from `useAuth()` (`src/features/auth/authContext.ts`). The home and room pages are public and handle the logged-out state themselves; `/login` and `/register` go under `GuestOnly` in `src/App.tsx`. To bring a user back after login, link to `/login` with router state `{ returnTo, resume }` (see `routeGuards.tsx`). Vitest runs in jsdom.
+Backend calls go through `src/lib/api.ts` (`apiRequest`, with `auth: true` for protected endpoints); never call `fetch` directly or start a token refresh elsewhere. Auth state comes from `useAuth()` (`src/features/auth/authContext.ts`). The home and room pages are public and handle the logged-out state themselves; `/login` and `/register` go under `GuestOnly` in `src/App.tsx`, which sends away only users with an account. Room guests are also `authenticated`, so check `user.is_guest` wherever an account is required. To bring a user back after login, link to `/login` with router state `{ returnTo, resume }` (see `routeGuards.tsx`). Vitest runs in jsdom.
 
 Shared component classes (`btn-primary`, `btn-secondary`, `form-card`) are defined in `src/index.css`. Room calls go through `src/features/rooms/roomsApi.ts`.
 

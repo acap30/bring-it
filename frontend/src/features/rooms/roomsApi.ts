@@ -1,8 +1,11 @@
-import { apiRequest } from '../../lib/api'
+import { apiRequest, type TokenPair } from '../../lib/api'
 
 export type RoomPlayer = {
   user_id: number
+  username: string
+  /** Not unique in a room; the username is. */
   display_name: string
+  is_guest: boolean
   is_host: boolean
 }
 
@@ -26,6 +29,14 @@ export function getRoom(code: string): Promise<Room> {
 /** Joining again as a member just returns the room. */
 export function joinRoom(code: string): Promise<Room> {
   return apiRequest<Room>(`${roomPath(code)}/join`, { method: 'POST', auth: true })
+}
+
+/** Always creates a new guest. Use joinAsGuest from useAuth(), which also starts the session. */
+export function joinRoomAsGuest(code: string, displayName: string): Promise<TokenPair> {
+  return apiRequest<TokenPair>(`${roomPath(code)}/join-as-guest`, {
+    method: 'POST',
+    body: { display_name: displayName },
+  })
 }
 
 export function leaveRoom(code: string): Promise<void> {

@@ -7,6 +7,7 @@
 
 const API_URL = import.meta.env.VITE_API_URL
 const REFRESH_TOKEN_KEY = 'bringit.refreshToken'
+const GUEST_ROOM_KEY = 'bringit.guestRoom'
 const REFRESH_LOCK_NAME = 'bringit-auth-refresh'
 
 export class ApiError extends Error {
@@ -37,24 +38,30 @@ type RequestOptions = {
 
 let accessToken: string | null = null
 let refreshInFlight: Promise<void> | null = null
-let onSessionEnd: (() => void) | null = null
+let onSessionEnd: SessionEndHandler | null = null
 
 export function getStoredRefreshToken(): string | null {
   return localStorage.getItem(REFRESH_TOKEN_KEY)
 }
 
-export function setSession(pair: TokenPair): void {
-  accessToken = pair.access_token
-  localStorage.setItem(REFRESH_TOKEN_KEY, pair.refresh_token)
+/** Starts a new session, replacing any previous one. Guests also pass their room's code. */
+export function setSession(pair: TokenPair, guestRoomCode?: string): void {
+  storeTokens(pair)
+  if (guestRoomCode) localStorage.setItem(GUEST_ROOM_KEY, guestRoomCode)
+  else localStorage.removeItem(GUEST_ROOM_KEY)
 }
 
 export function clearSession(): void {
   accessToken = null
   localStorage.removeItem(REFRESH_TOKEN_KEY)
+  localStorage.removeItem(GUEST_ROOM_KEY)
 }
 
+/** Gets the room code if the ended session was a guest's, otherwise null. */
+type SessionEndHandler = (guestRoomCode: string | null) => void
+
 /** Called when the session ends on its own (the refresh token was rejected). */
-export function setSessionEndHandler(handler: (() => void) | null): void {
+export function setSessionEndHandler(handler: SessionEndHandler | null): void {
   onSessionEnd = handler
 }
 
@@ -91,7 +98,7 @@ async function refreshWithStoredToken(): Promise<void> {
     throw new ApiError(401, 'Your session has expired. Please log in again.')
   }
   try {
-    setSession(await send<TokenPair>('/auth/refresh', 'POST', { refresh_token: refreshToken }))
+    storeTokens(await send<TokenPair>('/auth/refresh', 'POST', { refresh_token: refreshToken }))
   } catch (error) {
     // Keep the session on network errors; only a rejected token ends it.
     if (error instanceof ApiError && error.status === 401) endSession()
@@ -99,9 +106,15 @@ async function refreshWithStoredToken(): Promise<void> {
   }
 }
 
+function storeTokens(pair: TokenPair): void {
+  accessToken = pair.access_token
+  localStorage.setItem(REFRESH_TOKEN_KEY, pair.refresh_token)
+}
+
 function endSession(): void {
+  const guestRoomCode = localStorage.getItem(GUEST_ROOM_KEY)
   clearSession()
-  onSessionEnd?.()
+  onSessionEnd?.(guestRoomCode)
 }
 
 function withRefreshLock(task: () => Promise<void>): Promise<void> {

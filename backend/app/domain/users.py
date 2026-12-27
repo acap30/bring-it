@@ -66,6 +66,15 @@ def validate_username(username: str) -> str:
     return username
 
 
+def validate_display_name(name: str) -> str:
+    """The name a guest picks. It follows the username rules but doesn't have to be unique."""
+    if not USERNAME_PATTERN.fullmatch(name):
+        raise ValidationError(
+            "Display name must be 3-32 characters: letters, digits, underscore or hyphen."
+        )
+    return name
+
+
 def validate_password(password: str) -> str:
     if not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH:
         raise ValidationError(

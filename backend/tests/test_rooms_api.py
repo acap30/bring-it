@@ -35,7 +35,15 @@ def test_create_and_read_room(client: TestClient) -> None:
         "code": room["code"],
         "name": "Friday game",
         "max_players": 4,
-        "players": [{"user_id": 1, "display_name": "Ana", "is_host": True}],
+        "players": [
+            {
+                "user_id": 1,
+                "username": "Ana",
+                "display_name": "Ana",
+                "is_guest": False,
+                "is_host": True,
+            }
+        ],
     }
     read = client.get(f"/rooms/{room['code'].lower()}", headers=headers)
     assert read.status_code == 200
@@ -74,7 +82,13 @@ def test_join_and_leave(client: TestClient) -> None:
     joined = client.post(f"{url}/join", headers=bob)
 
     assert joined.status_code == 200
-    new_player = {"user_id": 2, "display_name": "Bob", "is_host": False}
+    new_player = {
+        "user_id": 2,
+        "username": "Bob",
+        "display_name": "Bob",
+        "is_guest": False,
+        "is_host": False,
+    }
     assert joined.json() == {**room, "players": [*room["players"], new_player]}
 
     left = client.post(f"{url}/leave", headers=bob)
@@ -95,3 +109,40 @@ def test_join_ended_room_returns_409_and_unknown_code_404(client: TestClient) ->
     assert ended.json() == {"detail": "This room is no longer available."}
     assert client.post("/rooms/NOSUCH/join", headers=ana).status_code == 404
     assert client.post("/rooms/NOSUCH/leave", headers=ana).status_code == 404
+
+
+def test_join_as_guest_without_login(client: TestClient) -> None:
+    room = client.post(
+        "/rooms", json={"name": "Friday game"}, headers=_auth_headers(client, "Ana")
+    ).json()
+    url = f"/rooms/{room['code']}"
+
+    joined = client.post(f"{url}/join-as-guest", json={"display_name": "Marko"})
+
+    assert joined.status_code == 201
+    guest = {"Authorization": f"Bearer {joined.json()['access_token']}"}
+    me = client.get("/users/me", headers=guest).json()
+    assert me["is_guest"] is True and me["guest_room_code"] == room["code"]
+    new_player = {
+        "user_id": me["id"],
+        "username": me["username"],
+        "display_name": "Marko",
+        "is_guest": True,
+        "is_host": False,
+    }
+    read = client.get(url, headers=guest)
+    assert read.status_code == 200
+    assert read.json()["players"] == [*room["players"], new_player]
+
+
+def test_failed_guest_join_status_codes(client: TestClient) -> None:
+    ana = _auth_headers(client, "Ana")
+    room = client.post("/rooms", json={"name": "Friday game"}, headers=ana).json()
+    url = f"/rooms/{room['code']}/join-as-guest"
+    guest = {"display_name": "Marko"}
+
+    assert client.post("/rooms/NOSUCH/join-as-guest", json=guest).status_code == 404
+    assert client.post(url, json={"display_name": "a b"}).status_code == 422
+    assert client.post(url, json={}).status_code == 422
+    client.post(f"/rooms/{room['code']}/leave", headers=ana)
+    assert client.post(url, json=guest).status_code == 409

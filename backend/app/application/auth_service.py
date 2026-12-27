@@ -78,9 +78,15 @@ class AuthService:
         if not self._hasher.verify(user.password_hash, password):
             raise AuthenticationError(INVALID_CREDENTIALS)
 
-        pair = self._issue_tokens(user.id, refresh_expires_at=_utcnow() + self._refresh_token_ttl)
+        pair = self.start_session(user.id)
         self._uow.commit()
         return pair
+
+    def start_session(self, user_id: int) -> TokenPair:
+        """Issue tokens for a new session. The caller commits."""
+        return self._issue_tokens(
+            user_id, refresh_expires_at=_utcnow() + self._refresh_token_ttl
+        )
 
     def refresh(self, raw_token: str) -> TokenPair:
         now = _utcnow()

@@ -44,11 +44,17 @@ class RoomCreate(BaseModel):
     name: str
 
 
+class GuestJoin(BaseModel):
+    display_name: str
+
+
 class RoomPlayerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     user_id: int
+    username: str
     display_name: str
+    is_guest: bool
     is_host: bool
 
 

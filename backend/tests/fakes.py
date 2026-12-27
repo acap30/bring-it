@@ -86,6 +86,7 @@ class FakeRefreshTokenRepository:
 class FakeRoomRepository:
     def __init__(self) -> None:
         self.rooms: dict[str, Room] = {}
+        self.users: dict[int, User] = {}  # set by FakeUnitOfWork, like a join on users
 
     def add(self, room: NewRoom) -> Room:
         if room.code in self.rooms:
@@ -100,12 +101,7 @@ class FakeRoomRepository:
             status=RoomStatus.OPEN,
             created_at=now,
             players=(
-                RoomPlayer(
-                    user_id=room.host_id,
-                    display_name=room.host_display_name,
-                    is_host=True,
-                    joined_at=now,
-                ),
+                self._player(room.host_id, room.host_display_name, is_host=True),
             ),
         )
         self.rooms[room.code] = stored
@@ -119,7 +115,7 @@ class FakeRoomRepository:
 
     def activate_player(self, room_id: int, user_id: int, display_name: str) -> None:
         room = self.by_id(room_id)
-        player = RoomPlayer(user_id, display_name, is_host=False, joined_at=datetime.now(UTC))
+        player = self._player(user_id, display_name, is_host=False)
         self.rooms[room.code] = replace(room, players=(*room.players, player))
 
     def deactivate_player(self, room_id: int, user_id: int) -> None:
@@ -138,6 +134,17 @@ class FakeRoomRepository:
         room = self.by_id(room_id)
         self.rooms[room.code] = replace(room, status=RoomStatus.ENDED)
 
+    def _player(self, user_id: int, display_name: str, is_host: bool) -> RoomPlayer:
+        user = self.users[user_id]
+        return RoomPlayer(
+            user_id=user_id,
+            username=user.username,
+            display_name=display_name,
+            is_guest=user.is_guest,
+            is_host=is_host,
+            joined_at=datetime.now(UTC),
+        )
+
     def by_id(self, room_id: int) -> Room:
         return next(room for room in self.rooms.values() if room.id == room_id)
 
@@ -148,6 +155,7 @@ class FakeUnitOfWork:
     def __init__(self) -> None:
         self.rooms = FakeRoomRepository()
         self.users = FakeUserRepository(self.rooms)
+        self.rooms.users = self.users.users
         self.refresh_tokens = FakeRefreshTokenRepository()
         self.commits = 0
 

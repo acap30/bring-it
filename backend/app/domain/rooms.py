@@ -19,7 +19,9 @@ class RoomStatus(StrEnum):
 @dataclass(frozen=True)
 class RoomPlayer:
     user_id: int
+    username: str
     display_name: str
+    is_guest: bool
     is_host: bool
     joined_at: datetime
 

@@ -9,12 +9,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select
 
+from app.api.dependencies import get_auth_service
+from app.application.guest_service import GuestService
 from app.application.room_service import RoomService, generate_room_code
 from app.domain.errors import ConflictError
 from app.domain.rooms import NewRoom, Room, RoomPlayer, RoomStatus
 from app.domain.users import NewUser, User
 from app.infrastructure.database.engine import get_engine
-from app.infrastructure.database.models import RoomModel, RoomPlayerModel, UserModel
+from app.infrastructure.database.models import (
+    RefreshTokenModel,
+    RoomModel,
+    RoomPlayerModel,
+    UserModel,
+)
 from app.infrastructure.database.repositories import (
     SqlAlchemyRoomRepository,
     SqlAlchemyUserRepository,
@@ -44,6 +51,7 @@ def users() -> Iterator[list[User]]:
             select(RoomPlayerModel.room_id).where(RoomPlayerModel.user_id.in_(ids)).distinct()
         ).all()
         session.execute(delete(RoomPlayerModel).where(RoomPlayerModel.room_id.in_(room_ids)))
+        session.execute(delete(UserModel).where(UserModel.guest_room_id.in_(room_ids)))
         session.execute(delete(RoomModel).where(RoomModel.id.in_(room_ids)))
         session.execute(delete(UserModel).where(UserModel.id.in_(ids)))
         session.commit()
@@ -87,7 +95,13 @@ def test_create_and_read_room(client: TestClient, host: User) -> None:
     room = created.json()
     assert room["name"] == "Soba žurka 🎉"
     assert room["players"] == [
-        {"user_id": host.id, "display_name": host.username, "is_host": True}
+        {
+            "user_id": host.id,
+            "username": host.username,
+            "display_name": host.username,
+            "is_guest": False,
+            "is_host": True,
+        }
     ]
     read = client.get(f"/rooms/{room['code']}", headers=headers)
     assert read.status_code == 200
@@ -209,3 +223,76 @@ def test_room_ends_when_everyone_has_left(host: User) -> None:
     assert room.players == ()
     with pytest.raises(ConflictError, match="no longer available"):
         _join(host, code)
+
+
+def _guest_rows(code: str) -> tuple[int, int, int]:
+    """Stored guests of the room, their player rows and their refresh tokens."""
+    with get_session_factory()() as session:
+        guest_ids = session.scalars(
+            select(UserModel.id)
+            .join(RoomModel, RoomModel.id == UserModel.guest_room_id)
+            .where(RoomModel.code == code)
+        ).all()
+        players, tokens = (
+            session.scalar(
+                select(func.count()).select_from(model).where(model.user_id.in_(guest_ids))
+            )
+            for model in (RoomPlayerModel, RefreshTokenModel)
+        )
+        return len(guest_ids), players, tokens
+
+
+def test_guest_join_flow(client: TestClient, host: User) -> None:
+    code = _create_room(host)
+
+    joined = client.post(f"/rooms/{code}/join-as-guest", json={"display_name": "Marko"})
+
+    assert joined.status_code == 201
+    assert _guest_rows(code) == (1, 1, 1)
+    refreshed = client.post(
+        "/auth/refresh", json={"refresh_token": joined.json()["refresh_token"]}
+    )
+    assert refreshed.status_code == 200
+    headers = {"Authorization": f"Bearer {refreshed.json()['access_token']}"}
+    read = client.get(f"/rooms/{code}", headers=headers)
+    assert read.status_code == 200
+    player = read.json()["players"][-1]
+    assert player["username"].startswith("guest_")
+    assert (player["display_name"], player["is_guest"], player["is_host"]) == ("Marko", True, False)
+
+
+def test_failed_guest_join_stores_no_rows(client: TestClient, users: list[User]) -> None:
+    full, ended = _create_room(users[0]), _create_room(users[0])
+    for user in users[1:4]:
+        _join(user, full)
+    _leave(users[0], ended)
+
+    for code in (full, ended):
+        response = client.post(f"/rooms/{code}/join-as-guest", json={"display_name": "Marko"})
+        assert response.status_code == 409
+        assert _guest_rows(code) == (0, 0, 0)
+
+
+def test_simultaneous_guest_joins_fill_only_the_last_place(users: list[User]) -> None:
+    code = _create_room(users[0])
+    _join(users[1], code)
+    _join(users[2], code)  # one free place left
+    barrier = Barrier(3)
+
+    def try_to_join(_: int) -> bool:
+        with get_session_factory()() as session:
+            uow = SqlAlchemyUnitOfWork(session)
+            guests = GuestService(uow, get_auth_service(uow))
+            barrier.wait(timeout=10)
+            try:
+                guests.join_room(code, "Marko")
+            except ConflictError:
+                return False
+            return True
+
+    with ThreadPoolExecutor(3) as pool:
+        results = list(pool.map(try_to_join, range(3)))
+
+    assert results.count(True) == 1
+    assert len(_active_players(code)) == 4
+    assert _guest_rows(code) == (1, 1, 1)

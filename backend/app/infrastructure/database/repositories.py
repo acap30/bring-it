@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
-from sqlalchemy import ColumnElement, Select, select, update
+from sqlalchemy import ColumnElement, Row, Select, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -49,7 +49,7 @@ def _refresh_token(model: RefreshTokenModel) -> RefreshToken:
     )
 
 
-def _room(model: RoomModel, players: Iterable[RoomPlayerModel]) -> Room:
+def _room(model: RoomModel, players: Iterable[Row[RoomPlayerModel, str, bool]]) -> Room:
     return Room(
         id=model.id,
         code=model.code,
@@ -61,11 +61,13 @@ def _room(model: RoomModel, players: Iterable[RoomPlayerModel]) -> Room:
         players=tuple(
             RoomPlayer(
                 user_id=player.user_id,
+                username=username,
                 display_name=player.display_name,
+                is_guest=is_guest,
                 is_host=player.is_host,
                 joined_at=_from_db(player.joined_at),
             )
-            for player in players
+            for player, username, is_guest in players
         ),
     )
 
@@ -172,16 +174,19 @@ class SqlAlchemyRoomRepository:
             with self._session.begin_nested():
                 self._session.add(model)
                 self._session.flush()  # assigns model.id
-                host = RoomPlayerModel(
-                    room_id=model.id,
-                    user_id=room.host_id,
-                    display_name=room.host_display_name,
-                    is_host=True,
+                self._session.add(
+                    RoomPlayerModel(
+                        room_id=model.id,
+                        user_id=room.host_id,
+                        display_name=room.host_display_name,
+                        is_host=True,
+                    )
                 )
-                self._session.add(host)
         except IntegrityError as exc:
             raise ConflictError("Room code is already in use.") from exc
-        return _room(model, [host])
+        stored = self._load(select(RoomModel).where(RoomModel.id == model.id))
+        assert stored is not None
+        return stored
 
     def get_by_code(self, code: str) -> Room | None:
         return self._load(select(RoomModel).where(RoomModel.code == code))
@@ -230,8 +235,9 @@ class SqlAlchemyRoomRepository:
         model = self._session.scalar(query, execution_options=fresh)
         if model is None:
             return None
-        players = self._session.scalars(
-            select(RoomPlayerModel)
+        players = self._session.execute(
+            select(RoomPlayerModel, UserModel.username, UserModel.is_guest)
+            .join(UserModel, UserModel.id == RoomPlayerModel.user_id)
             .where(RoomPlayerModel.room_id == model.id, RoomPlayerModel.is_active.is_(True))
             .order_by(RoomPlayerModel.joined_at, RoomPlayerModel.id),
             execution_options=fresh,

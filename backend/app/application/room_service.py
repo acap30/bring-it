@@ -19,7 +19,7 @@ def generate_room_code() -> str:
     return "".join(secrets.choice(ROOM_CODE_ALPHABET) for _ in range(ROOM_CODE_LENGTH))
 
 
-def _found(room: Room | None) -> Room:
+def found_room(room: Room | None) -> Room:
     if room is None:
         raise NotFoundError("Room not found.")
     return room
@@ -36,7 +36,7 @@ class RoomService:
         return room
 
     def get_room(self, user: User, code: str) -> Room:
-        room = _found(self._uow.rooms.get_by_code(normalize_room_code(code)))
+        room = found_room(self._uow.rooms.get_by_code(normalize_room_code(code)))
         room.ensure_member(user.id)
         return room
 
@@ -47,7 +47,7 @@ class RoomService:
             return room
         room.ensure_joinable()
         self._uow.rooms.activate_player(room.id, user.id, display_name=user.username)
-        joined = _found(self._uow.rooms.get_by_code(room.code))
+        joined = found_room(self._uow.rooms.get_by_code(room.code))
         self._uow.commit()
         return joined
 
@@ -63,7 +63,7 @@ class RoomService:
         self._uow.commit()
 
     def _lock_room(self, code: str) -> Room:
-        return _found(self._uow.rooms.get_by_code_for_update(normalize_room_code(code)))
+        return found_room(self._uow.rooms.get_by_code_for_update(normalize_room_code(code)))
 
     def _add_with_unique_code(self, user: User, name: str) -> Room:
         for _ in range(MAX_CODE_ATTEMPTS):

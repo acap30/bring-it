@@ -120,7 +120,7 @@ Frontend tasks:
 - [x] After creating a room, take the host to its room page and show the room code and the share URL (`<origin>/room/<roomCode>`), each with a copy-to-clipboard button.
 - [x] Implement leaving a room from the UI.
 - [x] Show room errors (room not found, room full, room unavailable).
-- [ ] Connect the home and room pages to the backend room API through `src/lib/api.ts`, replacing the fake in `src/features/rooms/roomsApi.ts`. Don't merge `dev` into `main` before this is done.
+- [x] Connect the home and room pages to the backend room API through `src/lib/api.ts` (calls are in `src/features/rooms/roomsApi.ts`).
 
 **Completion criteria:**
 
@@ -140,7 +140,7 @@ Frontend tasks:
 - **Participant list:** correct after a reload, without polling. Live updates come with the WebSockets.
 - **Host and lifecycle:** when the host leaves, the active player who joined earliest becomes host. Rejoining counts as a new join: the player goes to the back of the order and doesn't get the host role back. When the last player leaves, the room ends for good and can't be joined again.
 - **Capacity under simultaneous joins:** join and leave lock the room row before reading its players. The engine uses `READ COMMITTED`, because under MySQL's default isolation a request that waited for the lock would still count players from before it.
-- **Room API.** All four endpoints are implemented. The frontend uses a fake with this contract until it is connected to the backend:
+- **Room API:**
   - `POST /rooms` with `{name}` returns the room (201). The name is 1–50 characters after trimming. `max_players` is always 4 for now and can't be set in the request.
   - `GET /rooms/{code}` returns the room to active members only; 403 for anyone else, 404 if it doesn't exist.
   - `POST /rooms/{code}/join` returns the room; 404 if it doesn't exist, 409 if it is full or unavailable. Joining again as a member returns the room and changes nothing.
@@ -449,7 +449,7 @@ A milestone should only be considered complete when its functionality has been i
 
 - [x] M1 – Project Initialization
 - [x] M2 – Database & Authentication
-- [ ] M3 – Room Management
+- [x] M3 – Room Management
 - [ ] M3b – Guest Participation
 - [ ] M4 – Room Settings & Document Locking
 - [ ] M5 – RabbitMQ & Event Persistence
